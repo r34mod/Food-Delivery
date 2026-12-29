@@ -984,10 +984,17 @@ end
 -- Sin recuadros manuales opacos ni etiquetas en inglés.
 -- ----------------------------------------------------------------------------
 
--- Texto de ayuda nativo de GTA VI (cuadro superior izquierdo del juego)
--- Aviso discreto vía `VISE::_SHOW_HINT` (si falla o no está disponible, NUNCA cae en `GameUI.notice` ni banner inferior)
+-- Texto de ayuda nativo no bloqueante (HUD tip tipo 4; jamás usa VISE::_SHOW_HINT al conducir)
 function Hud.show_help_hint(title: string, body: string, seconds: number?)
     local dur = seconds or 4.5
+    local id = GameUI.notice("tip", title, body, { seconds = dur })
+    if type(id) == "number" and id > 0 then
+        return
+    end
+    local ped = if type(Entity.get_player_ped) == "function" then Entity.get_player_ped() else nil
+    if ped ~= nil and type(Entity.is_player_in_any_vehicle) == "function" and Entity.is_player_in_any_vehicle(ped) then
+        return
+    end
     if vise.native.available() and vise.native.resolve("VISE::_SHOW_HINT") ~= nil then
         local hbuf = buffer.create(#title + 1)
         buffer.writestring(hbuf, 0, title)
@@ -997,20 +1004,9 @@ function Hud.show_help_hint(title: string, body: string, seconds: number?)
     end
 end
 
--- Notificación feed/toast nativa de GTA VI (vía puente GameUI nativo, con fallback a hint)
+-- Notificación nativa no bloqueante (HUD tip tipo 4; nunca bloquea conducción ni muestra banner inferior)
 function Hud.show_native_toast(title: string, body: string, seconds: number?)
-    local dur = seconds or 5.0
-    -- Al conducir, usar siempre `VISE::_SHOW_HINT` (cuadro discreto superior izquierdo) para jamás interrumpir el mando
-    local ped = if type(Entity.get_player_ped) == "function" then Entity.get_player_ped() else nil
-    if ped ~= nil and type(Entity.is_player_in_any_vehicle) == "function" and Entity.is_player_in_any_vehicle(ped) then
-        Hud.show_help_hint(title, body, dur)
-        return
-    end
-    local id = GameUI.notice("toast", title, body, { seconds = dur })
-    if type(id) == "number" and id > 0 then
-        return
-    end
-    Hud.show_help_hint(title, body, dur)
+    Hud.show_help_hint(title, body, seconds or 5.0)
 end
 
 -- Prompt contextual nativo (igual que mochilas/maletero del juego: muestra icono
@@ -3660,7 +3656,10 @@ function Job.tick_work_vehicle(dt: number)
                 if State.world_mod.configure_spawned_work_vehicle(ent) then
                     State.work_vehicle = ent
                     Blips.set_work_vehicle_blip(ent, State.work_vehicle_is_scooter)
-                    Hud.show_native_toast(T("toast_work_veh_title"), T("toast_work_veh_body"), 4.5)
+                    local ped = Entity.get_player_ped()
+                    if ped == nil or not Entity.is_player_in_any_vehicle(ped) then
+                        Hud.show_native_toast(T("toast_work_veh_title"), T("toast_work_veh_body"), 4.5)
+                    end
                     vise.log(string.format("[food_delivery] Vehículo trabajo listo: model=%s blip=%s", tostring(State.work_vehicle_model), tostring(Blips.work_vehicle_blip_id)))
                 else
                     State.world_mod.delete_or_release_vehicle(ent, false)
