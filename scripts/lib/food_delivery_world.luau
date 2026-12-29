@@ -167,19 +167,69 @@ function M.format_env_badge(T: any, bonus_key: string, bonus_pct: number): strin
 end
 
 -- ============================================================================
--- 2) Selección de segunda parada cercana (Pedidos Dobles Express / VIP)
+-- 2) Ventajas tangibles por rango (Novato / Express / VIP) y rutas multiparada
 -- ============================================================================
-function M.pick_second_stop(
-    dest1: any,
-    origin_id: string?,
+function M.get_rank_perks(rank_id: string?): {
+    fragile_dmg_mult: number,
+    general_dmg_mult: number,
+    urgent_extra_s: number,
+    perfect_tip_bonus_pct: number,
+    unlocks_catering: boolean,
+    perk_key: string,
+}
+    if rank_id == "vip" then
+        return {
+            fragile_dmg_mult = 0.65, -- -35% daño en frágiles / cervezas
+            general_dmg_mult = 0.85, -- -15% daño general por impactos
+            urgent_extra_s = 30,     -- +30 s extra en pedidos urgent
+            perfect_tip_bonus_pct = 0.20, -- +20% propina en entrega perfecta (100% integridad, modo realista)
+            unlocks_catering = true,
+            perk_key = "rank_perk_vip",
+        }
+    elseif rank_id == "express" then
+        return {
+            fragile_dmg_mult = 0.80, -- -20% daño en frágiles / cervezas
+            general_dmg_mult = 1.00,
+            urgent_extra_s = 15,     -- +15 s extra en pedidos urgent
+            perfect_tip_bonus_pct = 0.00,
+            unlocks_catering = false,
+            perk_key = "rank_perk_express",
+        }
+    end
+    return {
+        fragile_dmg_mult = 1.00,
+        general_dmg_mult = 1.00,
+        urgent_extra_s = 0,
+        perfect_tip_bonus_pct = 0.00,
+        unlocks_catering = false,
+        perk_key = "rank_perk_novato",
+    }
+end
+
+function M.apply_rank_damage_perks(damage: number, is_beer: boolean, cfg: any, rank_id: string?, fleet_armor_mult: number?): number
+    local perks = if cfg.ENABLE_PROGRESSION then M.get_rank_perks(rank_id) else M.get_rank_perks("novato")
+    local armor = if type(fleet_armor_mult) == "number" and fleet_armor_mult > 0.1 and fleet_armor_mult <= 1.0 then fleet_armor_mult else 1.0
+    local out = damage * perks.general_dmg_mult * armor
+    if is_beer then
+        out *= (cfg.CARGO_FRAGILE_BEER_MULT or 1.35) * perks.fragile_dmg_mult
+    end
+    return out
+end
+
+-- Selecciona siguiente parada cercana (2.ª en dobles o 3.ª en catering VIP), excluyendo `excluded_ids`.
+function M.pick_next_stop(
+    anchor: any,
+    excluded_ids: { [string]: boolean },
     dropoffs: { any },
     pickups: { any },
     is_recent_fn: (string) -> boolean,
-    cfg: any
+    cfg: any,
+    min_override: number?,
+    max_override: number?
 ): (any?, number)
-    local min_d: number = cfg.DOUBLE_SECOND_STOP_MIN_M or 120.0
-    local max_d: number = cfg.DOUBLE_SECOND_STOP_MAX_M or 650.0
-    local wide_max: number = 1100.0
+    local min_d: number = min_override or cfg.DOUBLE_SECOND_STOP_MIN_M or 120.0
+    local max_d: number = max_override or cfg.DOUBLE_SECOND_STOP_MAX_M or 650.0
+    local wide_max: number = math.max(max_d, 1100.0)
 
     local same_zone_tight: { any } = {}
     local any_zone_tight: { any } = {}
@@ -187,17 +237,17 @@ function M.pick_second_stop(
     local any_zone_wide: { any } = {}
 
     local function consider(cand: any)
-        if cand == nil or cand.id == dest1.id or (origin_id ~= nil and cand.id == origin_id) then
+        if cand == nil or excluded_ids[cand.id] then
             return
         end
         if is_recent_fn(cand.id) then
             return
         end
-        local d = WorldNav.dist2d(dest1.x, dest1.y, cand.x, cand.y)
+        local d = WorldNav.dist2d(anchor.x, anchor.y, cand.x, cand.y)
         if d < min_d or d > wide_max then
             return
         end
-        local same_z = (dest1.zone ~= nil and cand.zone ~= nil and dest1.zone == cand.zone)
+        local same_z = (anchor.zone ~= nil and cand.zone ~= nil and anchor.zone == cand.zone)
         if d <= max_d then
             if same_z then
                 table.insert(same_zone_tight, cand)
@@ -244,7 +294,448 @@ function M.pick_second_stop(
     if chosen == nil then
         return nil, 0.0
     end
-    return chosen, WorldNav.dist2d(dest1.x, dest1.y, chosen.x, chosen.y)
+    return chosen, WorldNav.dist2d(anchor.x, anchor.y, chosen.x, chosen.y)
+end
+
+function M.pick_second_stop(
+    dest1: any,
+    origin_id: string?,
+    dropoffs: { any },
+    pickups: { any },
+    is_recent_fn: (string) -> boolean,
+    cfg: any
+): (any?, number)
+    local excl: { [string]: boolean } = { [dest1.id] = true }
+    if origin_id ~= nil then
+        excl[origin_id] = true
+    end
+    return M.pick_next_stop(dest1, excl, dropoffs, pickups, is_recent_fn, cfg)
+end
+
+-- Construye la lista completa de paradas (1 normal, 2 doble Express/VIP o 3 catering VIP) + tiempo límite.
+function M.build_route_stops(params: {
+    cfg: any,
+    data: any,
+    l10n: any,
+    prog: any,
+    customer: any,
+    ped: string,
+    pz: number,
+    origin_id: string?,
+    origin_kind: string,
+    origin_x: number,
+    origin_y: number,
+    dest1: any,
+    item1: any,
+    is_vip: boolean,
+    cur_rank: any,
+    app_offer: any?,
+    env_snap: any,
+    pkg_x: number,
+    pkg_y: number,
+    pkg_z: number,
+}): ({ any }, number, boolean, boolean)
+    local cfg = params.cfg
+    local cur_rank = params.cur_rank
+    local perks = if cfg.ENABLE_PROGRESSION then M.get_rank_perks(cur_rank.id) else M.get_rank_perks("novato")
+
+    local function make_stop_dest(d: any): any
+        return {
+            id = d.id,
+            name = params.l10n.get_dropoff_display_name(d),
+            name_en = d.name_en,
+            zone = d.zone,
+            x = d.x,
+            y = d.y,
+            z = d.z,
+            vip_only = d.vip_only,
+        }
+    end
+
+    local raw_dests: { any } = { params.dest1 }
+    local excl: { [string]: boolean } = { [params.dest1.id] = true }
+    if params.origin_id ~= nil then
+        excl[params.origin_id] = true
+    end
+
+    local is_catering = false
+    if params.app_offer ~= nil then
+        if params.app_offer.is_double and params.app_offer.dest2 ~= nil then
+            table.insert(raw_dests, params.app_offer.dest2)
+            excl[params.app_offer.dest2.id] = true
+            params.prog.record_recent_delivery_id(params.app_offer.dest2.id)
+        end
+    elseif cfg.ENABLE_DOUBLE_DELIVERIES and cfg.ENABLE_PROGRESSION then
+        -- Comprobar primero Catering VIP de 3 paradas (1/3 -> 2/3 -> 3/3)
+        local want_catering = perks.unlocks_catering
+            and cfg.ENABLE_VIP_CATERING == true
+            and (cfg.VIP_CATERING_CHANCE or 0.20) > 0.0
+            and math.random() <= (cfg.VIP_CATERING_CHANCE or 0.20)
+        if want_catering then
+            local d2 = M.pick_next_stop(params.dest1, excl, params.data.DROP_OFF_POINTS, params.data.PICKUP_POINTS, params.prog.is_recent_delivery_id, cfg)
+            if d2 ~= nil then
+                excl[d2.id] = true
+                local d3 = M.pick_next_stop(d2, excl, params.data.DROP_OFF_POINTS, params.data.PICKUP_POINTS, params.prog.is_recent_delivery_id, cfg)
+                if d3 ~= nil then
+                    table.insert(raw_dests, d2)
+                    table.insert(raw_dests, d3)
+                    params.prog.record_recent_delivery_id(d2.id)
+                    params.prog.record_recent_delivery_id(d3.id)
+                    is_catering = true
+                else
+                    table.insert(raw_dests, d2)
+                    params.prog.record_recent_delivery_id(d2.id)
+                end
+            end
+        else
+            local dbl_chance = if cur_rank.id == "vip"
+                then cfg.DOUBLE_CHANCE_VIP
+                elseif cur_rank.id == "express" then cfg.DOUBLE_CHANCE_EXPRESS
+                else 0.0
+            if dbl_chance > 0.0 and math.random() <= dbl_chance then
+                local d2 = M.pick_next_stop(params.dest1, excl, params.data.DROP_OFF_POINTS, params.data.PICKUP_POINTS, params.prog.is_recent_delivery_id, cfg)
+                if d2 ~= nil then
+                    table.insert(raw_dests, d2)
+                    params.prog.record_recent_delivery_id(d2.id)
+                end
+            end
+        end
+    end
+
+    -- Ordenar paradas por cercanía progresiva desde el origen
+    local dest_objs: { any } = {}
+    for _, rd in ipairs(raw_dests) do
+        table.insert(dest_objs, make_stop_dest(rd))
+    end
+    table.sort(dest_objs, function(a: any, b: any): boolean
+        return WorldNav.dist2d(params.origin_x, params.origin_y, a.x, a.y) < WorldNav.dist2d(params.origin_x, params.origin_y, b.x, b.y)
+    end)
+
+    local is_multi = #dest_objs > 1
+    local stops: { any } = {}
+    local prev_x, prev_y = params.origin_x, params.origin_y
+    local extra_legs_m = 0.0
+    local assigned_mod = false
+    for idx, d_obj in ipairs(dest_objs) do
+        local item = if idx == 1 then params.item1 else params.prog.pick_random_order(params.origin_kind, cur_rank)
+        local leg = WorldNav.dist2d(prev_x, prev_y, d_obj.x, d_obj.y)
+        if idx > 1 then
+            extra_legs_m += leg
+        end
+        prev_x, prev_y = d_obj.x, d_obj.y
+        local raw_bp = cfg.BASE_PAY_MIN + math.floor((leg / 100.0) * cfg.PAY_PER_100M)
+        local bp = if cfg.ENABLE_PROGRESSION then math.floor(raw_bp * cur_rank.basePayMult + 0.5) + (item.extra_pay or 0) else raw_bp
+        local mod: string? = nil
+        if not assigned_mod and not is_catering then
+            mod = M.roll_order_modifier(cfg, item, is_multi)
+            if mod ~= nil then
+                assigned_mod = true
+            end
+        end
+        local sx, sy, sz = params.pkg_x, params.pkg_y, params.pkg_z
+        if idx >= 2 then
+            sx, sy, sz = params.customer.resolve_second_package_coords(params.ped, params.pkg_x, params.pkg_y, params.pkg_z, params.pz, idx)
+        end
+        local stop_vip = is_catering or (cfg.ENABLE_PROGRESSION and (item.vip_only == true or d_obj.vip_only == true or (idx == 1 and params.is_vip)))
+        table.insert(stops, {
+            dest = d_obj,
+            item = item,
+            base_pay = bp,
+            modifier = mod,
+            is_vip = stop_vip,
+            integrity = 100.0,
+            env_pct = params.env_snap.bonus_pct,
+            env_key = params.env_snap.bonus_key,
+            pkg_x = sx,
+            pkg_y = sy,
+            pkg_z = sz,
+            prop = nil,
+            spawn_task = nil,
+            stowed = false,
+        })
+    end
+
+    local first_stop = stops[1]
+    local dist_m = WorldNav.dist2d(params.origin_x, params.origin_y, first_stop.dest.x, first_stop.dest.y)
+    local extra_time_s = if cfg.ENABLE_PROGRESSION then cur_rank.extraTimeS + (first_stop.item.extra_time_s or 0) else 0
+    if #stops >= 2 then
+        extra_time_s += (#stops - 1) * (cfg.DOUBLE_EXTRA_TIME_S or 75) + math.floor((extra_legs_m / 100.0) * cfg.DELIVERY_SEC_PER_100M)
+    end
+    local max_limit_s = cfg.DELIVERY_MAX_LIMIT_S + extra_time_s
+    local time_limit_s = math.floor(math.max(
+        cfg.DELIVERY_MIN_LIMIT_S,
+        math.min(max_limit_s, cfg.DELIVERY_BASE_TIME_S + (dist_m / 100.0) * cfg.DELIVERY_SEC_PER_100M + extra_time_s)
+    ))
+
+    local any_urgent = false
+    for _, st in ipairs(stops) do
+        if st.modifier == "urgent" then
+            any_urgent = true
+            break
+        end
+    end
+    if any_urgent then
+        time_limit_s = math.max(120, math.floor(time_limit_s * cfg.MODIFIER_URGENT_TIME_MULT + 0.5)) + perks.urgent_extra_s
+    end
+
+    return stops, time_limit_s, (#stops == 2), is_catering
+end
+
+-- Elige una furgoneta de empresa real (4 ruedas) verificada por STREAMING::IS_MODEL_VALID para rutas logísticas
+function M.choose_logistics_van_model(data: any): string
+    local van_pool: { string } = (data.WORK_VEHICLE_MODELS and data.WORK_VEHICLE_MODELS.van) or { "rumpo", "speedo", "burrito", "boxville" }
+    local has_valid = vise.native.available() and vise.native.resolve("STREAMING::IS_MODEL_VALID") ~= nil
+    local valid: { string } = {}
+    for _, name in ipairs(van_pool) do
+        if not has_valid then
+            table.insert(valid, name)
+        else
+            local h64 = ViseHelpers.model_hash64(name)
+            if h64 ~= nil and #h64 > 2 then
+                local ok_v, ok_m = pcall(vise.native.call, "STREAMING::IS_MODEL_VALID", "u64->b", h64)
+                if ok_v and ok_m == true then
+                    table.insert(valid, name)
+                end
+            end
+        end
+    end
+    if #valid > 0 then
+        return valid[math.random(1, #valid)]
+    end
+    return "rumpo"
+end
+
+-- Construye una ruta logística fluida de 5 paradas (1/5 -> 5/5) desde un almacén usando nearest-neighbor
+-- para evitar rodeos absurdos por todo el mapa, sin repetir destinos ni incluir zonas hostiles.
+function M.build_logistics_5_stops(params: {
+    cfg: any,
+    data: any,
+    l10n: any,
+    prog: any,
+    warehouse: any,
+    cur_rank: any,
+    env_snap: any,
+}): ({ any }, number, number)
+    local cfg = params.cfg
+    local wh = params.warehouse
+    local cur_rank = params.cur_rank
+    local dropoffs: { any } = params.data.DROP_OFF_POINTS or {}
+
+    local function make_stop_dest(d: any): any
+        return {
+            id = d.id,
+            name = params.l10n.get_dropoff_display_name(d),
+            name_en = d.name_en,
+            zone = d.zone,
+            x = d.x,
+            y = d.y,
+            z = d.z,
+            vip_only = d.vip_only,
+        }
+    end
+
+    local used_ids: { [string]: boolean } = {}
+    local cur_x, cur_y = wh.x, wh.y
+    local picked_dests: { any } = {}
+    local total_dist_m = 0.0
+
+    for step = 1, 5 do
+        local min_d = if step == 1 then 320.0 else 180.0
+        local max_d = if step == 1 then 1900.0 else 1350.0
+        local tight: { { loc: any, dist: number } } = {}
+        local wide: { { loc: any, dist: number } } = {}
+
+        for _, loc in ipairs(dropoffs) do
+            if not used_ids[loc.id] then
+                local d = WorldNav.dist2d(cur_x, cur_y, loc.x, loc.y)
+                if d >= min_d and d <= max_d then
+                    table.insert(tight, { loc = loc, dist = d })
+                elseif d >= 100.0 then
+                    table.insert(wide, { loc = loc, dist = d })
+                end
+            end
+        end
+
+        local pool = if #tight > 0 then tight else wide
+        if #pool == 0 then
+            break
+        end
+        table.sort(pool, function(a, b)
+            return a.dist < b.dist
+        end)
+        -- Elegir entre los 3 vecinos más cercanos (variedad sin romper la cadena nearest-neighbor)
+        local top_k = math.min(3, #pool)
+        local chosen = pool[math.random(1, top_k)]
+        used_ids[chosen.loc.id] = true
+        params.prog.record_recent_delivery_id(chosen.loc.id)
+        table.insert(picked_dests, { dest = make_stop_dest(chosen.loc), leg_m = chosen.dist })
+        total_dist_m += chosen.dist
+        cur_x, cur_y = chosen.loc.x, chosen.loc.y
+    end
+
+    local stops: { any } = {}
+    for _, entry in ipairs(picked_dests) do
+        local kind = if math.random() < 0.65 then "grocery" else "burger"
+        local item = params.prog.pick_random_order(kind, cur_rank)
+        local raw_bp = cfg.BASE_PAY_MIN + math.floor((entry.leg_m / 100.0) * cfg.PAY_PER_100M)
+        local bp = if cfg.ENABLE_PROGRESSION then math.floor(raw_bp * cur_rank.basePayMult + 0.5) + (item.extra_pay or 0) else raw_bp
+        table.insert(stops, {
+            dest = entry.dest,
+            item = item,
+            base_pay = bp,
+            modifier = nil,
+            is_vip = false,
+            integrity = 100.0,
+            env_pct = params.env_snap.bonus_pct,
+            env_key = params.env_snap.bonus_key,
+            pkg_x = wh.x,
+            pkg_y = wh.y,
+            pkg_z = wh.z,
+            prop = nil,
+            spawn_task = nil,
+            stowed = true,
+        })
+    end
+
+    -- Tiempo límite generoso proporcional a la distancia total de las 5 paradas (desactivado en modo chill)
+    local sec_per_100 = (cfg.DELIVERY_SEC_PER_100M or 6.5) * 1.15
+    local raw_limit = 180.0 + (total_dist_m / 100.0) * sec_per_100 + (#stops * 55.0)
+    local time_limit_s = math.floor(math.clamp(raw_limit, 480.0, 1500.0) + 0.5)
+    return stops, time_limit_s, total_dist_m
+end
+
+-- Evento aleatorio en ruta: cambio de dirección del cliente a mitad de camino (`drive_to_drop`).
+-- Se evalúa UNA sola vez cuando el jugador entra en [180 m, 600 m] del destino tras recorrer parte del trayecto.
+function M.maybe_trigger_reroute(params: {
+    ctx: any,
+    cfg: any,
+    data: any,
+    l10n: any,
+    state: any,
+    hud: any,
+    blips: any,
+    customer: any,
+    T: any,
+    px: number,
+    py: number,
+}): boolean
+    local ctx = params.ctx
+    local cfg = params.cfg
+    if not cfg.ENABLE_RANDOM_EVENTS or ctx.data.reroute_triggered or ctx.data.reroute_checked then
+        return false
+    end
+    local total_stops = if ctx.data.stops ~= nil then #ctx.data.stops else 1
+    if total_stops >= 3 or ctx.data.modifier == "curbside" then
+        ctx.data.reroute_checked = true
+        return false
+    end
+    local dest = ctx.data.dest
+    if dest == nil then
+        return false
+    end
+    local d2 = WorldNav.dist2d(params.px, params.py, dest.x, dest.y)
+    -- Esperar a que haya avanzado algo del trayecto (>= 8 s o >= 100 m desde origen) y esté entre 180 m y 600 m
+    local origin = ctx.data.origin
+    local from_origin = if origin ~= nil then WorldNav.dist2d(params.px, params.py, origin.x, origin.y) else 200.0
+    if (ctx.data.route_elapsed_s or 0.0) < 8.0 and from_origin < 100.0 then
+        return false
+    end
+    if d2 < 180.0 or d2 > 600.0 then
+        return false
+    end
+
+    ctx.data.reroute_checked = true
+    local chance = cfg.REROUTE_EVENT_CHANCE or 0.12
+    if chance <= 0.0 or math.random() > chance then
+        return false
+    end
+
+    local excl: { [string]: boolean } = { [dest.id] = true }
+    if origin ~= nil and origin.id ~= nil then
+        excl[origin.id] = true
+    end
+    if ctx.data.stops ~= nil then
+        for _, st in ipairs(ctx.data.stops) do
+            if st.dest ~= nil and st.dest.id ~= nil then
+                excl[st.dest.id] = true
+            end
+        end
+    end
+
+    local cands: { { loc: any, dist: number } } = {}
+    for _, loc in ipairs(params.data.DROP_OFF_POINTS) do
+        if not excl[loc.id] then
+            local alt_d = WorldNav.dist2d(dest.x, dest.y, loc.x, loc.y)
+            if alt_d >= 150.0 and alt_d <= 550.0 then
+                table.insert(cands, { loc = loc, dist = alt_d })
+            end
+        end
+    end
+    if #cands == 0 then
+        return false
+    end
+
+    local pick = cands[math.random(1, #cands)]
+    local alt = pick.loc
+    local new_dest = {
+        id = alt.id,
+        name = params.l10n.get_dropoff_display_name(alt),
+        name_en = alt.name_en,
+        zone = alt.zone,
+        x = alt.x,
+        y = alt.y,
+        z = alt.z,
+        vip_only = alt.vip_only,
+    }
+
+    ctx.data.reroute_triggered = true
+    local extra_pay = math.floor(45.0 + math.clamp((pick.dist - 150.0) / 400.0, 0.0, 1.0) * 30.0 + 0.5)
+    ctx.data.dest = new_dest
+    ctx.data.base_pay = (ctx.data.base_pay or 0) + extra_pay
+    local s_idx: number = ctx.data.stop_index or 1
+    if ctx.data.stops ~= nil and ctx.data.stops[s_idx] ~= nil then
+        ctx.data.stops[s_idx].dest = new_dest
+        ctx.data.stops[s_idx].base_pay = ctx.data.base_pay
+    end
+    params.state.active_dest_ref = new_dest
+
+    if cfg.is_timer_active() then
+        ctx.data.time_limit_s = (ctx.data.time_limit_s or 180) + 45
+        params.hud.timer_hud_total_s = math.max(1, ctx.data.time_limit_s)
+    end
+
+    -- Limpiar spawn anterior, reiniciar zona y actualizar blip + ruta GPS nativa
+    params.customer.cleanup_customer_spawn_state(ctx)
+    if ctx.data.customerPed ~= nil then
+        params.customer.delete_customer_ped_safe(ctx.data.customerPed)
+        ctx.data.customerPed = nil
+    end
+    ctx.data.dest_ground_snapped = false
+    ctx.data.customer_spawn_started = false
+    ctx.data.drop_zone = WorldNav.ZoneWatch.new(new_dest.x, new_dest.y, new_dest.z, cfg.DROP_ARRIVE_RADIUS_M, cfg.DROP_ARRIVE_RADIUS_M + 8.0, {
+        use_2d = true,
+    })
+    params.blips.set_delivery_blip(new_dest)
+    params.hud.objective_last_text = ""
+    params.hud.update_state_objective(ctx, "drive_to_drop")
+
+    if vise.native.available() and vise.native.resolve("VISE::_PHONE_PLAY_SOUND") ~= nil then
+        pcall(vise.native.call, "VISE::_PHONE_PLAY_SOUND", "u32->b", 0x175D347A)
+    end
+    params.hud.show_native_toast(
+        params.T("toast_reroute_title"),
+        params.T("toast_reroute_body", new_dest.name, extra_pay),
+        5.5
+    )
+    vise.log(string.format(
+        "[food_delivery] Evento REROUTE activado: '%s' -> '%s' (+%.0f m, +$%d, +45s=%s)",
+        dest.name,
+        new_dest.name,
+        pick.dist,
+        extra_pay,
+        tostring(cfg.is_timer_active())
+    ))
+    return true
 end
 
 -- ============================================================================
@@ -258,10 +749,12 @@ function M.roll_order_modifier(cfg: any, item: any, is_double: boolean): string?
         return nil
     end
     local is_hot = item ~= nil and (item.kind == "burger" or item.carryStyle == "box")
-    -- Pesos: prioriza "urgent" en comida caliente; en rutas dobles evita volver inalcanzable el tiempo
+    local chill = cfg.GAMEPLAY_MODE == "chill"
+    local timer_on = (not chill) and (cfg.ENABLE_DELIVERY_TIMER ~= false)
+    -- Pesos: prioriza "urgent" en comida caliente (solo si el temporizador está activo)
     local w_silent = 34
     local w_curbside = 36
-    local w_urgent = if is_double then 15 else (if is_hot then 50 else 30)
+    local w_urgent = if not timer_on then 0 elseif is_double then 15 elseif is_hot then 50 else 30
     local r = math.random(1, w_silent + w_curbside + w_urgent)
     if r <= w_silent then
         return "silent"
@@ -288,19 +781,23 @@ function M.compute_stop_payout(params: {
     streak_pct: number,
 })
     local cfg = params.cfg
+    local chill = cfg.GAMEPLAY_MODE == "chill"
+    local damage_on = (not chill) and (cfg.ENABLE_CARGO_DAMAGE == true)
+    local timer_on = (not chill) and (cfg.ENABLE_DELIVERY_TIMER ~= false)
+
     local limit_s = math.max(1, params.time_limit_s)
-    local remaining_s = math.max(0, math.ceil(limit_s - params.route_elapsed_s))
+    local remaining_s = if timer_on then math.max(0, math.ceil(limit_s - params.route_elapsed_s)) else limit_s
     local tip_cutoff = limit_s * cfg.TIP_TIME_RATIO
     local raw_tip = 0
-    if params.route_elapsed_s <= tip_cutoff then
+    if timer_on and params.route_elapsed_s <= tip_cutoff then
         local speed_ratio = math.clamp((tip_cutoff - params.route_elapsed_s) / math.max(1.0, tip_cutoff), 0.0, 1.0)
         raw_tip = math.floor(25 + speed_ratio * (cfg.MAX_SPEED_TIP - 25))
     end
 
-    local integrity = if cfg.ENABLE_CARGO_DAMAGE then math.clamp(params.cargo_integrity, 0.0, 100.0) else 100.0
+    local integrity = if damage_on then math.clamp(params.cargo_integrity, 0.0, 100.0) else 100.0
     local base_pay = params.raw_base_pay
     local tip = raw_tip
-    if cfg.ENABLE_CARGO_DAMAGE then
+    if damage_on then
         if integrity < 50.0 then
             tip = 0
             local base_scale = 0.70 + 0.30 * (integrity / 50.0)
@@ -308,6 +805,12 @@ function M.compute_stop_payout(params: {
         elseif integrity < 85.0 then
             local tip_scale = math.clamp((integrity - 40.0) / 45.0, 0.22, 1.0)
             tip = math.floor(raw_tip * tip_scale + 0.5)
+        elseif integrity >= 99.5 and tip > 0 and cfg.ENABLE_PROGRESSION and params.cur_rank ~= nil then
+            -- Ventaja VIP: +20% adicional en propina por entrega perfecta (100% integridad en modo realista)
+            local perks = M.get_rank_perks(params.cur_rank.id)
+            if perks.perfect_tip_bonus_pct > 0.0 then
+                tip += math.floor(tip * perks.perfect_tip_bonus_pct + 0.5)
+            end
         end
     end
 
@@ -344,9 +847,9 @@ function M.compute_stop_payout(params: {
     end
 
     local delivery_tier = "normal"
-    if remaining_s < 30 then
+    if timer_on and remaining_s < 30 then
         delivery_tier = "barely"
-    elseif tip >= 50 or (params.route_elapsed_s <= (limit_s * 0.45) and integrity >= 70.0) then
+    elseif tip >= 50 or (timer_on and params.route_elapsed_s <= (limit_s * 0.45) and integrity >= 70.0) then
         delivery_tier = "fast"
     end
 
@@ -403,7 +906,9 @@ local function is_disallowed_model_hash64(h64: string): boolean
     return false
 end
 
--- Valida si una entidad vehículo existente es conducible y apta (descarta muertos, inutilizables y bicicletas)
+-- Valida si una entidad vehículo existente es apta para reparto.
+-- Solo rechaza si es inválida, está destruida (`IS_ENTITY_DEAD == true`) o es una bicicleta (`IS_THIS_MODEL_A_BICYCLE == true`).
+-- Ante cualquier duda o fallo de `pcall`, devuelve siempre `true` para nunca bloquear al jugador.
 function M.is_vehicle_usable_for_delivery(veh: any): (boolean, string)
     if not is_valid_ent(veh) then
         return false, "invalid"
@@ -413,21 +918,9 @@ function M.is_vehicle_usable_for_delivery(veh: any): (boolean, string)
     end
     local v = veh :: string
     if vise.native.resolve("ENTITY::IS_ENTITY_DEAD") ~= nil then
-        local ok_d, dead = pcall(vise.native.call, "ENTITY::IS_ENTITY_DEAD", "h->b", v)
+        local ok_d, dead = pcall(vise.native.call, "ENTITY::IS_ENTITY_DEAD", "h,b->b", v, false)
         if ok_d and dead == true then
             return false, "dead"
-        end
-    end
-    if vise.native.resolve("VEHICLE::IS_VEHICLE_DRIVEABLE") ~= nil then
-        local ok_dr, driveable = pcall(vise.native.call, "VEHICLE::IS_VEHICLE_DRIVEABLE", "h,b->b", v, false)
-        if ok_dr and driveable == false then
-            return false, "undriveable"
-        end
-    end
-    if vise.native.resolve("VEHICLE::GET_VEHICLE_CLASS") ~= nil then
-        local ok_cls, vclass = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_CLASS", "h->i32", v)
-        if ok_cls and type(vclass) == "number" and vclass == 13 then
-            return false, "bicycle_class"
         end
     end
     local ok_m, model_hex = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", v)
@@ -544,12 +1037,105 @@ function M.choose_work_vehicle_model(_cfg: any, data: any, _is_double: boolean, 
     return chosen, false
 end
 
--- Busca un punto despejado junto al arcén/parking entre 8 m y 45 m del local (con respaldo garantizado en calle/acera).
+-- Comprueba si unas coordenadas (y el volumen alrededor del vehículo) caen dentro de algún interior (`~= 0`).
+local function is_coord_inside_interior(x: number, y: number, z: number): boolean
+    if not vise.native.available() or vise.native.resolve("INTERIOR::GET_INTERIOR_AT_COORDS") == nil then
+        return false
+    end
+    local probes = {
+        { x, y, z + 0.35 },
+        { x, y, z + 1.45 },
+        { x + 1.5, y, z + 0.8 },
+        { x - 1.5, y, z + 0.8 },
+        { x, y + 1.5, z + 0.8 },
+        { x, y - 1.5, z + 0.8 },
+    }
+    for _, pt in ipairs(probes) do
+        local ok, int_id = pcall(vise.native.call, "INTERIOR::GET_INTERIOR_AT_COORDS", "v3->i32", pt[1], pt[2], pt[3])
+        if ok and type(int_id) == "number" and int_id ~= 0 then
+            return true
+        end
+    end
+    return false
+end
+
+-- Resuelve el nodo de carretera exterior más cercano (<= 90 m 2D) para enrutar el GPS
+-- sin mandar al jugador a callejones sin salida, patios interiores o puntos fuera de calzada.
+-- Blindado con `pcall` y validaciones estrictas: nunca lanza excepción y siempre devuelve (x, y, z) como respaldo.
+function M.resolve_gps_road_point(x: number, y: number, z: number): (number, number, number)
+    if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" or x ~= x or y ~= y or z ~= z then
+        return x, y, z
+    end
+    local ok_all, rx, ry, rz = pcall(function(): (number, number, number)
+        if not vise.native.available() or vise.native.resolve("PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING") == nil then
+            return x, y, z
+        end
+        local pos_buf = buffer.create(16)
+        local hdg_buf = buffer.create(8)
+
+        local best_x: number? = nil
+        local best_y: number? = nil
+        local best_z: number? = nil
+        local best_d = 90.0001
+
+        local probes = {
+            { x, y },
+            { x + 22.0, y },
+            { x - 22.0, y },
+            { x, y + 22.0 },
+            { x, y - 22.0 },
+        }
+        for i, pr in ipairs(probes) do
+            local ok_n, found = pcall(
+                vise.native.call,
+                "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING",
+                "v3,buf,buf,i32->b",
+                pr[1], pr[2], z,
+                pos_buf, hdg_buf, 1
+            )
+            if ok_n and found == true then
+                local nx = buffer.readf32(pos_buf, 0)
+                local ny = buffer.readf32(pos_buf, 4)
+                local nz = buffer.readf32(pos_buf, 8)
+                local finite_ok = nx == nx and ny == ny and nz == nz
+                    and nx ~= math.huge and nx ~= -math.huge
+                    and ny ~= math.huge and ny ~= -math.huge
+                    and nz ~= math.huge and nz ~= -math.huge
+                if finite_ok and (math.abs(nx) > 0.1 or math.abs(ny) > 0.1) then
+                    local d2 = WorldNav.dist2d(x, y, nx, ny)
+                    if d2 <= 90.0 and d2 < best_d and not is_coord_inside_interior(nx, ny, nz) then
+                        best_d = d2
+                        best_x, best_y, best_z = nx, ny, nz
+                        if i == 1 and d2 <= 28.0 then
+                            break
+                        end
+                    end
+                end
+            end
+        end
+
+        if best_x ~= nil and best_y ~= nil and best_z ~= nil then
+            return best_x, best_y, best_z
+        end
+        return x, y, z
+    end)
+
+    if ok_all and type(rx) == "number" and type(ry) == "number" and type(rz) == "number"
+        and rx == rx and ry == ry and rz == rz then
+        return rx, ry, rz
+    end
+    return x, y, z
+end
+
+-- Busca ÚNICAMENTE un nodo real de calzada exterior libre (hasta 85 m para mercados cubiertos / centros comerciales).
+-- Descarta cualquier coordenada en interiores (`GET_INTERIOR_AT_COORDS ~= 0`) y NO usa offsets ciegos alrededor del edificio.
 function M.find_parking_spot(origin: any, custom_parking: any, px: number, py: number, pz: number): (boolean, number, number, number, number, string)
     if origin ~= nil and custom_parking ~= nil then
         local manual = custom_parking[origin.id]
         if type(manual) == "table" and type(manual[1]) == "number" and type(manual[2]) == "number" and type(manual[3]) == "number" then
-            return true, manual[1], manual[2], manual[3], (manual[4] or 0.0), "custom_parking"
+            if not is_coord_inside_interior(manual[1], manual[2], manual[3]) then
+                return true, manual[1], manual[2], manual[3], (manual[4] or 0.0), "custom_parking"
+            end
         end
     end
 
@@ -559,186 +1145,173 @@ function M.find_parking_spot(origin: any, custom_parking: any, px: number, py: n
 
     local has_node = vise.native.available() and vise.native.resolve("PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING") ~= nil
     local has_side = vise.native.available() and vise.native.resolve("PATH::GET_POSITION_BY_SIDE_OF_ROAD") ~= nil
-    local has_safe_ped = vise.native.available() and vise.native.resolve("PATH::GET_SAFE_COORD_FOR_PED") ~= nil
+    if not has_node then
+        vise.log("[food_delivery] Parking omitido: PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING no disponible.")
+        return false, 0, 0, 0, 0, "no_path_native"
+    end
 
     local pos_buf = buffer.create(16)
     local hdg_buf = buffer.create(8)
     local side_buf = buffer.create(16)
-    local safe_buf = buffer.create(16)
 
-    -- Pasada 1 y 2: nodos de carretera + borde de calzada en 3 radios (14 m, 24 m, 36 m) x 6 ángulos
-    local radii = { 14.0, 24.0, 36.0 }
+    -- Probar anillos progresivos hasta 85 m (8 ángulos por anillo) para salir de mercados cubiertos y centros comerciales
+    local radii = { 16.0, 28.0, 42.0, 58.0, 74.0 }
+    local seen_nodes: { [string]: boolean } = {}
     local best_strict: { x: number, y: number, z: number, h: number, d: number, src: string }? = nil
     local best_relaxed: { x: number, y: number, z: number, h: number, d: number, src: string }? = nil
 
-    if has_node or has_side then
-        for _, radius in ipairs(radii) do
-            for k = 0, 5 do
-                local ang = (k * (math.pi / 3.0)) + (radius * 0.11)
-                local sx = ox + math.cos(ang) * radius
-                local sy = oy + math.sin(ang) * radius
-                local sz = oz
+    local function evaluate_candidate(cx: number, cy: number, cz: number, heading_rad: number, src: string)
+        local d_store = WorldNav.dist2d(ox, oy, cx, cy)
+        local d_player = WorldNav.dist2d(px, py, cx, cy)
+        if d_store < 9.0 or d_store > 85.0 or d_player < 7.0 then
+            return
+        end
+        local gz, exact_ground = WorldNav.resolve_ground_z(cx, cy, cz + 1.5, cz, {
+            probe_offsets = { 1.5, 4.0 },
+            fallback_heights = {},
+            use_approx_fallback = false,
+        })
+        if not exact_ground or math.abs(gz - cz) > 4.5 then
+            return
+        end
+        local dz = math.abs(gz - oz)
+        if dz > 12.0 then
+            return
+        end
+        -- Prohibir estrictamente cualquier coordenada dentro de un interior o pegada a un techo/puesto interior
+        if is_coord_inside_interior(cx, cy, gz) then
+            return
+        end
+        -- Espacio libre real: sin vehículos a <= 6.5 m ni peatones a <= 3.2 m
+        if WorldHelpers.get_nearest_vehicle({ cx, cy, gz }, 6.5) ~= nil then
+            return
+        end
+        if WorldHelpers.get_nearest_ped({ cx, cy, gz }, 3.2) ~= nil then
+            return
+        end
 
-                local cx: number? = nil
-                local cy: number? = nil
-                local cz: number? = nil
-                local heading_rad = ang
-                local src = "road_node"
-
-                if has_node then
-                    local ok_n, found = pcall(
-                        vise.native.call,
-                        "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING",
-                        "v3,buf,buf,i32->b",
-                        sx, sy, sz,
-                        pos_buf, hdg_buf, 1
-                    )
-                    if ok_n and found == true then
-                        local nx = buffer.readf32(pos_buf, 0)
-                        local ny = buffer.readf32(pos_buf, 4)
-                        local nz = buffer.readf32(pos_buf, 8)
-                        local nh = buffer.readf32(hdg_buf, 0)
-                        if nx == nx and ny == ny and nz == nz and (math.abs(nx) > 0.1 or math.abs(ny) > 0.1) then
-                            heading_rad = if math.abs(nh) > 6.5 then math.rad(nh) else nh
-                            -- Desplazar 2.2 m hacia el arcén derecho para no quedar en medio del carril
-                            local rx = math.cos(heading_rad)
-                            local ry = math.sin(heading_rad)
-                            cx = nx + rx * 2.2
-                            cy = ny + ry * 2.2
-                            cz = nz
-                        end
-                    end
-                end
-
-                if has_side and cx ~= nil and cy ~= nil and cz ~= nil then
-                    local ok_s, s_ok = pcall(
-                        vise.native.call,
-                        "PATH::GET_POSITION_BY_SIDE_OF_ROAD",
-                        "v3,i32,buf->b",
-                        cx, cy, cz,
-                        0, side_buf
-                    )
-                    if ok_s and s_ok == true then
-                        local rx = buffer.readf32(side_buf, 0)
-                        local ry = buffer.readf32(side_buf, 4)
-                        local rz = buffer.readf32(side_buf, 8)
-                        if rx == rx and ry == ry and rz == rz and (math.abs(rx) > 0.1 or math.abs(ry) > 0.1) then
-                            cx, cy, cz = rx, ry, rz
-                            src = "side_of_road"
-                        end
-                    end
-                end
-
-                if cx ~= nil and cy ~= nil and cz ~= nil then
-                    local d_store = WorldNav.dist2d(ox, oy, cx, cy)
-                    if d_store >= 8.0 and d_store <= 45.0 then
-                        local gz = WorldNav.resolve_ground_z(cx, cy, cz, cz, {
-                            probe_offsets = { 1.5, 5.0 },
-                            fallback_heights = {},
-                            use_approx_fallback = false,
-                        })
-                        local dz = math.abs(gz - oz)
-                        if dz <= 4.5 then
-                            local blocker = WorldHelpers.get_nearest_vehicle({ cx, cy, gz }, 7.0)
-                            if blocker == nil then
-                                if best_strict == nil or d_store < best_strict.d then
-                                    best_strict = { x = cx, y = cy, z = gz, h = heading_rad, d = d_store, src = src }
-                                end
-                            end
-                        elseif dz <= 8.5 then
-                            local blocker = WorldHelpers.get_nearest_vehicle({ cx, cy, gz }, 6.5)
-                            if blocker == nil then
-                                if best_relaxed == nil or d_store < best_relaxed.d then
-                                    best_relaxed = { x = cx, y = cy, z = gz, h = heading_rad, d = d_store, src = src .. "_relaxed" }
-                                end
-                            end
-                        end
-                    end
-                end
+        if dz <= 5.5 then
+            if best_strict == nil or d_store < best_strict.d then
+                best_strict = { x = cx, y = cy, z = gz, h = heading_rad, d = d_store, src = src }
             end
-            if best_strict ~= nil then
-                break
+        else
+            if best_relaxed == nil or d_store < best_relaxed.d then
+                best_relaxed = { x = cx, y = cy, z = gz, h = heading_rad, d = d_store, src = src .. "_elev" }
             end
         end
     end
 
-    if best_strict ~= nil then
-        vise.log(string.format(
-            "[food_delivery] Parking hallado (%s): (%.2f, %.2f, %.2f) dist=%.1f m hdg=%.2f",
-            best_strict.src, best_strict.x, best_strict.y, best_strict.z, best_strict.d, best_strict.h
-        ))
-        return true, best_strict.x, best_strict.y, best_strict.z, best_strict.h, best_strict.src
-    end
-    if best_relaxed ~= nil then
-        vise.log(string.format(
-            "[food_delivery] Parking hallado (%s): (%.2f, %.2f, %.2f) dist=%.1f m hdg=%.2f",
-            best_relaxed.src, best_relaxed.x, best_relaxed.y, best_relaxed.z, best_relaxed.d, best_relaxed.h
-        ))
-        return true, best_relaxed.x, best_relaxed.y, best_relaxed.z, best_relaxed.h, best_relaxed.src
-    end
-
-    -- Pasada 3 (respaldo fiable): buscar punto despejado a 12 m – 22 m vía GET_SAFE_COORD_FOR_PED o suelo real
-    for _, radius in ipairs({ 13.0, 20.0 }) do
+    for _, radius in ipairs(radii) do
         for k = 0, 7 do
-            local ang = k * (math.pi * 0.25)
+            local ang = (k * (math.pi * 0.25)) + (radius * 0.07)
             local sx = ox + math.cos(ang) * radius
             local sy = oy + math.sin(ang) * radius
-            local sz = oz
-            local fx, fy, fz = sx, sy, sz
-            local src = "radial_ground_fallback"
 
-            if has_safe_ped then
-                local ok_sp, sp_ok = pcall(
-                    vise.native.call,
-                    "PATH::GET_SAFE_COORD_FOR_PED",
-                    "v3,b,buf,i32->b",
-                    sx, sy, sz,
-                    false, safe_buf, 0
-                )
-                if ok_sp and sp_ok == true then
-                    local rx = buffer.readf32(safe_buf, 0)
-                    local ry = buffer.readf32(safe_buf, 4)
-                    local rz = buffer.readf32(safe_buf, 8)
-                    if rx == rx and ry == ry and rz == rz and (math.abs(rx) > 0.1 or math.abs(ry) > 0.1) then
-                        fx, fy, fz = rx, ry, rz
-                        src = "safe_coord_fallback"
-                    end
-                end
-            end
+            local ok_n, found = pcall(
+                vise.native.call,
+                "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING",
+                "v3,buf,buf,i32->b",
+                sx, sy, oz,
+                pos_buf, hdg_buf, 1
+            )
+            if ok_n and found == true then
+                local nx = buffer.readf32(pos_buf, 0)
+                local ny = buffer.readf32(pos_buf, 4)
+                local nz = buffer.readf32(pos_buf, 8)
+                local nh = buffer.readf32(hdg_buf, 0)
+                if nx == nx and ny == ny and nz == nz and (math.abs(nx) > 0.1 or math.abs(ny) > 0.1) then
+                    local nkey = string.format("%d_%d", math.floor(nx * 0.5), math.floor(ny * 0.5))
+                    if not seen_nodes[nkey] then
+                        seen_nodes[nkey] = true
+                        local heading_rad = if math.abs(nh) > 6.5 then math.rad(nh) else nh
 
-            local d_store = WorldNav.dist2d(ox, oy, fx, fy)
-            if d_store >= 7.0 and d_store <= 45.0 then
-                local gz = WorldNav.resolve_ground_z(fx, fy, fz, oz, {
-                    probe_offsets = { 2.0, 6.0 },
-                    fallback_heights = { oz },
-                    use_approx_fallback = true,
-                })
-                if math.abs(gz - oz) <= 6.0 then
-                    local blocker = WorldHelpers.get_nearest_vehicle({ fx, fy, gz }, 6.5)
-                    if blocker == nil then
-                        vise.log(string.format(
-                            "[food_delivery] Parking respaldo hallado (%s): (%.2f, %.2f, %.2f) dist=%.1f m",
-                            src, fx, fy, gz, d_store
-                        ))
-                        return true, fx, fy, gz, ang, src
+                        -- Candidato A: borde real de esa misma calzada (solo si queda a <= 4.5 m del nodo de carretera)
+                        if has_side then
+                            local ok_s, s_ok = pcall(
+                                vise.native.call,
+                                "PATH::GET_POSITION_BY_SIDE_OF_ROAD",
+                                "v3,i32,buf->b",
+                                nx, ny, nz,
+                                0, side_buf
+                            )
+                            if ok_s and s_ok == true then
+                                local rx = buffer.readf32(side_buf, 0)
+                                local ry = buffer.readf32(side_buf, 4)
+                                local rz = buffer.readf32(side_buf, 8)
+                                if rx == rx and ry == ry and rz == rz
+                                    and (math.abs(rx) > 0.1 or math.abs(ry) > 0.1)
+                                    and WorldNav.dist2d(nx, ny, rx, ry) <= 4.5
+                                then
+                                    evaluate_candidate(rx, ry, rz, heading_rad, "side_of_road")
+                                end
+                            end
+                        end
+
+                        -- Candidato B: el propio nodo real de carretera exterior
+                        evaluate_candidate(nx, ny, nz, heading_rad, "road_node")
                     end
                 end
             end
         end
+        if best_strict ~= nil and best_strict.d <= 45.0 then
+            break
+        end
+    end
+
+    local chosen = best_strict or best_relaxed
+    if chosen ~= nil then
+        vise.log(string.format(
+            "[food_delivery] Parking exterior hallado (%s): (%.2f, %.2f, %.2f) dist=%.1f m hdg=%.2f",
+            chosen.src, chosen.x, chosen.y, chosen.z, chosen.d, chosen.h
+        ))
+        return true, chosen.x, chosen.y, chosen.z, chosen.h, chosen.src
     end
 
     vise.log(string.format(
-        "[food_delivery] Parking fallido cerca de (%.2f, %.2f, %.2f): no_clear_spot (has_node=%s, has_side=%s, has_safe=%s)",
-        ox, oy, oz, tostring(has_node), tostring(has_side), tostring(has_safe_ped)
+        "[food_delivery] Parking omitido cerca de (%.2f, %.2f, %.2f): sin calzada exterior libre en <= 85 m (no se spawnea en edificio).",
+        ox, oy, oz
     ))
-    return false, 0, 0, 0, 0, "no_clear_spot"
+    return false, 0, 0, 0, 0, "no_exterior_road_spot"
 end
 
-function M.configure_spawned_work_vehicle(veh: string)
+-- Configura el vehículo recién spawneado y valida que NO quedó en un interior ni colisionando atascado.
+-- Devuelve `false` (y borra limpiamente el vehículo) si quedó dentro de un interior o incrustado en una pared.
+function M.configure_spawned_work_vehicle(veh: string): boolean
     if not is_valid_ent(veh) then
-        return
+        return false
     end
     ViseHelpers.set_vehicle_on_ground_properly(veh, true, 0, false)
+
+    -- Comprobación post-spawn 1: `INTERIOR::GET_INTERIOR_FROM_ENTITY`
+    if vise.native.available() and vise.native.resolve("INTERIOR::GET_INTERIOR_FROM_ENTITY") ~= nil then
+        local ok_int, ent_int = pcall(vise.native.call, "INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", veh)
+        if ok_int and type(ent_int) == "number" and ent_int ~= 0 then
+            vise.log(string.format("[food_delivery] Vehículo trabajo quedó dentro de interior=%d -> eliminado limpiamente.", ent_int))
+            M.delete_or_release_vehicle(veh, false)
+            return false
+        end
+    end
+
+    -- Comprobación post-spawn 2: coordenadas reales tras asentar en el suelo + colisión atascada
+    if vise.native.available() then
+        local ok_c, vx, vy, vz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, false)
+        if ok_c and type(vx) == "number" and type(vy) == "number" and type(vz) == "number" then
+            if is_coord_inside_interior(vx, vy, vz) then
+                vise.log(string.format("[food_delivery] Vehículo trabajo asentó en interior en (%.2f, %.2f, %.2f) -> eliminado limpiamente.", vx, vy, vz))
+                M.delete_or_release_vehicle(veh, false)
+                return false
+            end
+        end
+        if vise.native.resolve("ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING") ~= nil then
+            local ok_col, collided = pcall(vise.native.call, "ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING", "h->b", veh)
+            if ok_col and collided == true then
+                vise.log("[food_delivery] Vehículo trabajo nació colisionando/atascado -> eliminado limpiamente.")
+                M.delete_or_release_vehicle(veh, false)
+                return false
+            end
+        end
+    end
+
     ViseHelpers.set_vehicle_doors_locked(veh, 1) -- desbloqueado (1 = unlocked)
     ViseHelpers.set_vehicle_lights(veh, 1) -- luces apagadas
     if vise.native.resolve("VEHICLE::SET_VEHICLE_ENGINE_ON") ~= nil then
@@ -747,6 +1320,7 @@ function M.configure_spawned_work_vehicle(veh: string)
     if vise.native.resolve("ENTITY::SET_ENTITY_AS_MISSION_ENTITY") ~= nil then
         pcall(vise.native.call, "ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", veh, true, true)
     end
+    return true
 end
 
 -- Adjunta el blip gris nativo de vehículo al vehículo de trabajo.
@@ -841,12 +1415,12 @@ function M.build_order_catalog(cfg: any): { any }
         { label_key = "item_azteca_pack", kind = "grocery", carryStyle = "box", model = "prop_am_soda_aztecagold_pack_01a", trunk_pos = { -0.16, -1.65, 0.16 }, trunk_rot = { 0.0, 0.0, 0.0 } },
         { label_key = "item_piswasser_pack", kind = "grocery", carryStyle = "beer", model = "prop_am_beer_piswasser_pack_01a", carriable_config = cfg.CARRIABLE_CONFIG_BEER_PACK, carriable_slot = 0, carriable_flags = 512, trunk_pos = { 0.16, -1.65, 0.16 }, trunk_rot = { 0.0, 0.0, 0.0 } },
         { label_key = "item_barracho_pack", kind = "grocery", carryStyle = "beer", model = "prop_am_beer_barracho_pack_01a", carriable_config = cfg.CARRIABLE_CONFIG_BEER_PACK, carriable_slot = 0, carriable_flags = 512, trunk_pos = { 0.16, -1.65, 0.16 }, trunk_rot = { 0.0, 0.0, 0.0 } },
-        { label_key = "item_piswasser_crate", kind = "grocery", carryStyle = "beer", model = "prop_am_crate_beer_pisswasser_01b_carry", carriable_config = cfg.CARRIABLE_CONFIG_BEER_CRATE, carriable_slot = cfg.CARRIABLE_SLOT_BEER_CRATE, carriable_flags = 256, trunk_pos = { 0.0, -1.65, 0.20 }, trunk_rot = { 0.0, 0.0, 1.5708 } },
+        { label_key = "item_piswasser_crate", kind = "grocery", carryStyle = "beer", model = "prop_am_crate_beer_pisswasser_01b_carry", carriable_config = cfg.CARRIABLE_CONFIG_BEER_CRATE, carriable_slot = 0, carriable_flags = 512, trunk_pos = { 0.0, -1.65, 0.06 }, trunk_rot = { 0.0, 0.0, 1.5708 } },
         { label_key = "item_pizza_box", kind = "grocery", carryStyle = "box", model = "prop_am_pizza_box_barrenland_01a", trunk_pos = { -0.10, -1.65, 0.18 }, trunk_rot = { 0.0, 0.0, 0.0 } },
         { label_key = "item_247_bag", kind = "grocery", carryStyle = "box", model = "prop_am_food_bag_m_01a", trunk_pos = { -0.15, -1.65, 0.18 }, trunk_rot = { 0.0, 0.0, 0.0 } },
         { label_key = "item_pantry_box", kind = "grocery", carryStyle = "box", model = "prop_am_box_cardboard_sahara_02a_carry", trunk_pos = { 0.0, -1.65, 0.20 }, trunk_rot = { 0.0, 0.0, 1.5708 } },
         { label_key = "item_vip_catering", kind = "burger", carryStyle = "box", model = "prop_am_ld_box_csc_mlm_dlvr1", vip_only = true, extra_pay = 110, extra_time_s = 45, trunk_pos = { 0.0, -1.65, 0.20 }, trunk_rot = { 0.0, 0.0, 1.5708 } },
-        { label_key = "item_vip_beer", kind = "grocery", carryStyle = "beer", model = "prop_am_crate_beer_pisswasser_01b_carry", carriable_config = cfg.CARRIABLE_CONFIG_BEER_CRATE, carriable_slot = cfg.CARRIABLE_SLOT_BEER_CRATE, carriable_flags = 256, vip_only = true, extra_pay = 125, extra_time_s = 45, trunk_pos = { 0.0, -1.65, 0.20 }, trunk_rot = { 0.0, 0.0, 1.5708 } },
+        { label_key = "item_vip_beer", kind = "grocery", carryStyle = "beer", model = "prop_am_crate_beer_pisswasser_01b_carry", carriable_config = cfg.CARRIABLE_CONFIG_BEER_CRATE, carriable_slot = 0, carriable_flags = 512, vip_only = true, extra_pay = 125, extra_time_s = 45, trunk_pos = { 0.0, -1.65, 0.06 }, trunk_rot = { 0.0, 0.0, 1.5708 } },
         { label_key = "item_vip_cans", kind = "grocery", carryStyle = "box", model = "prop_am_soda_ecola_pack_01b", vip_only = true, extra_pay = 100, extra_time_s = 40, trunk_pos = { -0.16, -1.65, 0.16 }, trunk_rot = { 0.0, 0.0, 0.0 } },
     }
 end

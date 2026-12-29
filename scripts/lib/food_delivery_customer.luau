@@ -37,21 +37,93 @@ function M.attach(Customer: any, deps: any)
 
     Customer.observed_customer_hashes = {}
     Customer.observed_customer_set = {}
+    Customer.observed_pools = {
+        default = {} :: { string },
+        beach = {} :: { string },
+        upscale_vip = {} :: { string },
+    }
+    Customer.observed_pool_sets = {
+        default = {} :: { [string]: boolean },
+        beach = {} :: { [string]: boolean },
+        upscale_vip = {} :: { [string]: boolean },
+    }
+    Customer.last_used_model_hash = nil :: string?
     Customer.ped_harvest_timer = 0.0
 
-    function Customer.register_verified_customer_hash(hash64: string)
-        if #hash64 <= 2 or Customer.observed_customer_set[hash64] then
+    function Customer.classify_dest_category(dest: any?, is_vip: boolean): "default" | "beach" | "upscale_vip"
+        if is_vip == true then
+            return "upscale_vip"
+        end
+        if dest == nil then
+            return "default"
+        end
+        local text = string.lower(
+            tostring(dest.zone or "") .. " " .. tostring(dest.name or "") .. " " .. tostring(dest.name_en or "")
+        )
+        if string.find(text, "beach", 1, true)
+            or string.find(text, "ocean", 1, true)
+            or string.find(text, "playa", 1, true)
+            or string.find(text, "boardwalk", 1, true)
+            or string.find(text, "marina", 1, true)
+            or string.find(text, "keys", 1, true)
+        then
+            return "beach"
+        end
+        if dest.vip_only == true
+            or string.find(text, "hotel", 1, true)
+            or string.find(text, "resort", 1, true)
+            or string.find(text, "club", 1, true)
+            or string.find(text, "mansion", 1, true)
+            or string.find(text, "villa", 1, true)
+            or string.find(text, "yacht", 1, true)
+            or string.find(text, "tower", 1, true)
+            or string.find(text, "plaza", 1, true)
+            or string.find(text, "golf", 1, true)
+            or string.find(text, "lounge", 1, true)
+            or string.find(text, "downtown", 1, true)
+        then
+            return "upscale_vip"
+        end
+        return "default"
+    end
+
+    function Customer.classify_coords_category(px: number, py: number): "default" | "beach" | "upscale_vip"
+        local best_loc: any = nil
+        local best_d = 260.0
+        if type(Data.DROP_OFF_POINTS) == "table" then
+            for _, loc in ipairs(Data.DROP_OFF_POINTS) do
+                local d = WorldNav.dist2d(px, py, loc.x, loc.y)
+                if d < best_d then
+                    best_d = d
+                    best_loc = loc
+                end
+            end
+        end
+        if best_loc ~= nil then
+            return Customer.classify_dest_category(best_loc, best_loc.vip_only == true)
+        end
+        return "default"
+    end
+
+    function Customer.register_verified_customer_hash(hash64: string, category: ("default" | "beach" | "upscale_vip")?)
+        if #hash64 <= 2 then
             return
         end
-        if #Customer.observed_customer_hashes >= 24 then
-            return
+        local cat: "default" | "beach" | "upscale_vip" = category or "default"
+        local pool = Customer.observed_pools[cat]
+        local pset = Customer.observed_pool_sets[cat]
+        if pool ~= nil and pset ~= nil and not pset[hash64] and #pool < 18 then
+            pset[hash64] = true
+            table.insert(pool, hash64)
         end
-        Customer.observed_customer_set[hash64] = true
-        table.insert(Customer.observed_customer_hashes, hash64)
+        if not Customer.observed_customer_set[hash64] and #Customer.observed_customer_hashes < 32 then
+            Customer.observed_customer_set[hash64] = true
+            table.insert(Customer.observed_customer_hashes, hash64)
+        end
     end
 
     for _, h in ipairs(Data.VERIFIED_GTA6_CUSTOMER_HASHES) do
-        Customer.register_verified_customer_hash(h)
+        Customer.register_verified_customer_hash(h, "default")
     end
 
     function Customer.release_model_hash_safe(hash64: string?)
@@ -69,7 +141,7 @@ function M.attach(Customer: any, deps: any)
         return ok and valid == true
     end
 
-    -- Recolecta pasivamente hashes 64-bit reales de civiles humanos de Leonida mientras juegas
+    -- Recolecta pasivamente hashes 64-bit reales de civiles humanos de Leonida separados por barrio/categoría
     function Customer.harvest_nearby_human_ped_model(dt: number)
         Customer.ped_harvest_timer += dt
         if Customer.ped_harvest_timer < 2.0 or not vise.native.available() then
@@ -88,7 +160,8 @@ function M.attach(Customer: any, deps: any)
             if ok_h and is_human == true and not (ok_d and is_dead == true) then
                 local ok_m, model_hex = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", near_ped)
                 if ok_m and type(model_hex) == "string" and #model_hex > 2 and Customer.is_model_hash_valid(model_hex) then
-                    Customer.register_verified_customer_hash(model_hex)
+                    local cat = Customer.classify_coords_category(px, py)
+                    Customer.register_verified_customer_hash(model_hex, cat)
                 end
             end
         end
@@ -106,10 +179,14 @@ function M.attach(Customer: any, deps: any)
         return out
     end
 
-    function Customer.choose_valid_customer_model(px: number, py: number, pz: number): (string, string)
+    -- Selecciona el modelo del NPC cliente por categoría (`upscale_vip` / `beach` / `default`)
+    -- evitando repetir el último hash usado cuando hay >= 2 modelos disponibles.
+    function Customer.choose_valid_customer_model(px: number, py: number, pz: number, dest: any?, is_vip: boolean?): (string, string, string)
         local player_ped = Entity.get_player_ped()
+        local cat = Customer.classify_dest_category(dest, is_vip == true)
 
-        -- 1. Prioridad: modelo de un civil humano vivo ya cargado cerca (carga en ~0.05 s, 100 % GTA VI)
+        -- 1. Cosechar un civil vivo cercano de la propia zona destino hacia su categoría
+        local live_local_hash: string? = nil
         if player_ped ~= nil and vise.native.available() then
             local near_ped = WorldHelpers.get_nearest_ped({ px, py, pz }, 95.0, player_ped)
             if near_ped ~= nil and Entity.is_entity_valid(near_ped) then
@@ -118,27 +195,63 @@ function M.attach(Customer: any, deps: any)
                 if ok_h and is_human == true and not (ok_d and is_dead == true) then
                     local ok_m, model_hex = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", near_ped)
                     if ok_m and type(model_hex) == "string" and #model_hex > 2 and Customer.is_model_hash_valid(model_hex) then
-                        Customer.register_verified_customer_hash(model_hex)
-                        return "civil_zona(" .. model_hex .. ")", model_hex
+                        Customer.register_verified_customer_hash(model_hex, cat)
+                        live_local_hash = model_hex
                     end
                 end
             end
         end
 
-        -- 2. Pool de hashes 100 % reales de civiles de GTA VI observados en Leonida (incluye 0x69BE63292F881387)
-        local valid_pool: { string } = {}
-        for _, h in ipairs(Customer.observed_customer_hashes) do
-            if Customer.is_model_hash_valid(h) then
-                table.insert(valid_pool, h)
+        local function pick_from_pool(list: { string }, label_prefix: string): (string?, string?)
+            local valid: { string } = {}
+            for _, h in ipairs(list) do
+                if Customer.is_model_hash_valid(h) then
+                    table.insert(valid, h)
+                end
             end
-        end
-        if #valid_pool > 0 then
-            local chosen = valid_pool[math.random(1, #valid_pool)]
-            return "civil_gta6(" .. chosen .. ")", chosen
+            if #valid == 0 then
+                return nil, nil
+            end
+            -- Evitar repetir el último hash usado si hay al menos 2 modelos disponibles
+            if #valid >= 2 and Customer.last_used_model_hash ~= nil then
+                local non_repeat: { string } = {}
+                for _, h in ipairs(valid) do
+                    if h ~= Customer.last_used_model_hash then
+                        table.insert(non_repeat, h)
+                    end
+                end
+                if #non_repeat > 0 then
+                    valid = non_repeat
+                end
+            end
+            local chosen = valid[math.random(1, #valid)]
+            Customer.last_used_model_hash = chosen
+            return label_prefix .. "(" .. chosen .. ")", chosen
         end
 
-        -- 3. Respaldo fijo verificado en GTA VI 1.0.2.1 (`0x69BE63292F881387`)
-        return "civil_fallback(" .. CFG.CUSTOMER_FALLBACK_HASH .. ")", CFG.CUSTOMER_FALLBACK_HASH
+        -- 2. Prioridad por categoría (upscale_vip / beach) si tiene hashes recolectados
+        if cat == "upscale_vip" or cat == "beach" then
+            local lbl, h = pick_from_pool(Customer.observed_pools[cat], "civil_" .. cat)
+            if lbl ~= nil and h ~= nil then
+                return lbl, h, cat
+            end
+        end
+
+        -- 3. Civil vivo de la zona si no repite (o si el pool general solo tiene 1 modelo)
+        if live_local_hash ~= nil and (live_local_hash ~= Customer.last_used_model_hash or #Customer.observed_customer_hashes < 2) then
+            Customer.last_used_model_hash = live_local_hash
+            return "civil_zona(" .. live_local_hash .. ")", live_local_hash, cat
+        end
+
+        -- 4. Pool general de civiles verificados de Leonida (sin repetir el último si hay >= 2)
+        local lbl_def, h_def = pick_from_pool(Customer.observed_customer_hashes, "civil_gta6")
+        if lbl_def ~= nil and h_def ~= nil then
+            return lbl_def, h_def, cat
+        end
+
+        -- 5. Respaldo final seguro verificado en GTA VI 1.0.2.1 (`0x69BE63292F881387`)
+        Customer.last_used_model_hash = CFG.CUSTOMER_FALLBACK_HASH
+        return "civil_fallback(" .. CFG.CUSTOMER_FALLBACK_HASH .. ")", CFG.CUSTOMER_FALLBACK_HASH, cat
     end
 
     function Customer.cleanup_customer_spawn_state(ctx: MissionFlow.FlowContext)
@@ -366,7 +479,7 @@ function M.attach(Customer: any, deps: any)
             end
 
             local heading = WorldNav.heading_between(sx, sy, px, py)
-            local model_label, hash64 = Customer.choose_valid_customer_model(px, py, pz)
+            local model_label, hash64, model_cat = Customer.choose_valid_customer_model(px, py, pz, dest, ctx.data.is_vip == true)
 
             pcall(vise.native.call, "STREAMING::REQUEST_MODEL", "u64->", hash64)
             local st: CustomerSpawnState = {
@@ -385,7 +498,8 @@ function M.attach(Customer: any, deps: any)
             }
             ctx.data.customer_spawn = st
             vise.log(string.format(
-                "[food_delivery] Intentando spawn NPC cliente... modelo=%s | hash=%s | coords=(%.2f, %.2f, %.2f) | ground_exact=%s | dist2D=%.1f m",
+                "[food_delivery] Intentando spawn NPC cliente... modelo_cat=%s | modelo=%s | hash=%s | coords=(%.2f, %.2f, %.2f) | ground_exact=%s | dist2D=%.1f m",
+                model_cat,
                 model_label,
                 hash64,
                 sx,
@@ -632,122 +746,161 @@ function M.attach(Customer: any, deps: any)
         return true
     end
 
-    -- Busca el NPC del Staff / dependiente más cercano dentro del mismo local (radio 6.0 m alrededor del jugador).
-    -- Descarta peatones caminando fuera por la acera (velocidad >= 0.35 m/s) y cualquier NPC en otro interior.
-    function Customer.find_nearest_store_staff(player_ped: string, px: number, py: number, pz: number, _origin: any?): string?
+    -- Busca el NPC del Staff / dependiente más cercano en un radio de 14.0 m alrededor del jugador/local
+    -- que esté quieto (`speed < 0.45 m/s`) y SIEMPRE dentro de un interior (`staff_int ~= 0`).
+    -- Descarta SIEMPRE cualquier peatón de la acera/exterior (`INTERIOR::GET_INTERIOR_FROM_ENTITY == 0`).
+    -- Devuelve: (staff_ped_or_nil, staff_interior_id)
+    function Customer.find_nearest_store_staff(player_ped: string, px: number, py: number, pz: number, origin: any?): (string?, number)
         if not vise.native.available() then
-            return nil
+            return nil, 0
         end
         local player_int = Customer.get_entity_interior(player_ped)
+        local search_radius = 14.0
+        local ox = if origin ~= nil and type(origin.x) == "number" then origin.x else px
+        local oy = if origin ~= nil and type(origin.y) == "number" then origin.y else py
 
-        local function valid_staff(cand: any): boolean
-            if cand == nil or cand == player_ped or not Entity.is_entity_valid(cand) then
-                return false
+        local all_peds = WorldHelpers.get_all_peds(96)
+        local best_int_ped: string? = nil
+        local best_int_id = 0
+        local best_int_dist = 1e9
+
+        for _, cand in ipairs(all_peds) do
+            if cand == player_ped or not Entity.is_entity_valid(cand) then
+                continue
             end
-            local h = cand :: string
-            local ok_h, is_human = pcall(vise.native.call, "PED::IS_PED_HUMAN", "h->b", h)
-            local ok_d, is_dead = pcall(vise.native.call, "ENTITY::IS_ENTITY_DEAD", "h,b->b", h, false)
+            local ok_h, is_human = pcall(vise.native.call, "PED::IS_PED_HUMAN", "h->b", cand)
+            local ok_d, is_dead = pcall(vise.native.call, "ENTITY::IS_ENTITY_DEAD", "h,b->b", cand, false)
             if not (ok_h and is_human == true) or (ok_d and is_dead == true) then
-                return false
+                continue
             end
-            if Entity.is_player_in_any_vehicle(h) then
-                return false
+            if Entity.is_player_in_any_vehicle(cand) then
+                continue
             end
-            -- Exigir que el dependiente esté quieto (< 0.35 m/s) para no capturar transeúntes en la acera
-            local ok_sp, spd = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", h)
-            if ok_sp and type(spd) == "number" and spd >= 0.35 then
-                return false
+            local ok_sp, spd = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", cand)
+            if ok_sp and type(spd) == "number" and spd >= 0.45 then
+                continue
             end
-            local ok_c, sx, sy, sz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", h, false)
+            local ok_c, sx, sy, sz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", cand, false)
             if not ok_c or type(sx) ~= "number" or type(sy) ~= "number" or type(sz) ~= "number" then
-                return false
+                continue
             end
-            if math.abs(sz - pz) > 1.8 then
-                return false
+            if math.abs(sz - pz) > 2.5 then
+                continue
             end
-            -- Si el jugador está dentro de un interior, exigir que el dependiente esté en el MISMO interior
-            if player_int ~= 0 then
-                local staff_int = Customer.get_entity_interior(h)
-                if staff_int ~= player_int then
-                    return false
-                end
+            local dp = WorldNav.dist2d(px, py, sx, sy)
+            local do_dist = WorldNav.dist2d(ox, oy, sx, sy)
+            if dp > search_radius and do_dist > search_radius then
+                continue
             end
-            return true
+            local s_int = Customer.get_entity_interior(cand)
+            -- Descartar SIEMPRE cualquier peatón en el exterior / acera (`s_int == 0`)
+            if s_int == 0 then
+                continue
+            end
+            -- Si el jugador ya está dentro de un interior, exigir el MISMO interior
+            if player_int ~= 0 and s_int ~= player_int then
+                continue
+            end
+            local score_d = math.min(dp, do_dist)
+            if score_d < best_int_dist then
+                best_int_ped = cand
+                best_int_id = s_int
+                best_int_dist = score_d
+            end
         end
 
-        -- Buscar únicamente alrededor del jugador (6.0 m), nunca en origin.x/y fuera en la calle
-        local near_p = WorldHelpers.get_nearest_ped({ px, py, pz }, 6.0, player_ped)
-        if valid_staff(near_p) then
-            return near_p
+        if best_int_ped ~= nil then
+            return best_int_ped, best_int_id
         end
-        return nil
+        return nil, 0
     end
 
-    -- Resuelve las coordenadas donde spawnear el paquete físico SIEMPRE dentro de la tienda:
-    --   1. Si la tienda tiene `pickupCoords` manuales válidas (en el mismo interior si el jugador está dentro), las usa.
-    --   2. Si no, busca un Staff member quieto en el mismo interior (radio 6 m) y coloca el paquete 0.85 m delante de él
-    --      solo si ese punto sigue en el mismo interior y a <= 1.8 m en Z.
-    --   3. Respaldo seguro: 1.15 m delante del jugador usando su suelo interior (NUNCA hacia origin.x/y en la calle).
+    -- Resuelve las coordenadas donde spawnear el paquete físico:
+    --   1. Si hay `CUSTOM_PICKUP_COORDS[origin.id]` / `pickupCoords` cerca (<= 10 m) y en el mismo interior, las usa.
+    --   2. Si encuentra staff (priorizando `staff_int ~= 0` en radio 14 m), coloca el paquete 0.85 m delante del staff
+    --      y devuelve `(x, y, z, "mostrador_staff", staff, staff_int)`.
+    --   3. Si es un local no entrable sin interior ni staff dentro, usa respaldo limpio 1.15 m delante del jugador.
+    -- Devuelve: (pkg_x, pkg_y, pkg_z, spawn_source, staff_ped_or_nil, target_interior_id)
     function Customer.resolve_package_spawn_coords(
         origin: any?,
         ped: string,
         px: number,
         py: number,
         pz: number
-    ): (number, number, number, string)
+    ): (number, number, number, string, string?, number)
         local player_int = Customer.get_entity_interior(ped)
+        local staff, staff_int = Customer.find_nearest_store_staff(ped, px, py, pz, origin)
+        local staff_found = staff ~= nil
 
-        -- Prioridad 1: pickupCoords manuales si están cerca y dentro del mismo interior que el jugador
+        -- Prioridad 1: pickupCoords manuales si están cerca (<= 10 m) y dentro del mismo interior
         if origin ~= nil then
-            local pc = origin.pickupCoords or Data.CUSTOM_PICKUP_COORDS[origin.id]
+            local pc = Data.CUSTOM_PICKUP_COORDS[origin.id] or origin.pickupCoords
             if type(pc) == "table" and type(pc[1]) == "number" and type(pc[2]) == "number" and type(pc[3]) == "number" then
-                if WorldNav.dist2d(px, py, pc[1], pc[2]) <= 14.0
+                if WorldNav.dist2d(px, py, pc[1], pc[2]) <= 10.0
                     and Customer.coords_match_player_interior(player_int, pc[1], pc[2], pc[3], pz)
                 then
-                    return pc[1], pc[2], pc[3], "pickupCoords"
+                    local target_int = if staff_int ~= 0 then staff_int else player_int
+                    vise.log(string.format(
+                        "[food_delivery] Paquete resuelto | origen_paquete=pickupCoords | player_int=%d | staff_found=%s | staff_int=%d | pos=(%.2f, %.2f, %.2f)",
+                        player_int, tostring(staff_found), staff_int, pc[1], pc[2], pc[3]
+                    ))
+                    return pc[1], pc[2], pc[3], "pickupCoords", staff, target_int
                 end
-                vise.log(string.format(
-                    "[food_delivery] pickupCoords de '%s' descartadas (fuera de interior=%d o lejos); buscando mostrador interior.",
-                    tostring(origin.id),
-                    player_int
-                ))
             end
         end
 
-        -- Prioridad 2: mostrador justo delante del Staff member quieto en el mismo interior (~0.85 m al frente)
-        local staff = Customer.find_nearest_store_staff(ped, px, py, pz, origin)
+        -- Prioridad 2: justo delante del Staff member (0.85 m delante de él, dentro de su interior `staff_int`)
         if staff ~= nil then
             local ok_sc, sx, sy, sz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", staff, false)
-            local ok_off, ox, oy, oz = pcall(
-                vise.native.call,
-                "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS",
-                "h,v3->v3",
-                staff,
-                0.0,
-                0.85,
-                0.05
-            )
-            if ok_off and type(ox) == "number" and type(oy) == "number" and type(oz) == "number" then
-                if Customer.coords_match_player_interior(player_int, ox, oy, oz, pz) then
-                    vise.log(string.format(
-                        "[food_delivery] Staff member interior=%d en (%.2f, %.2f, %.2f) -> paquete en mostrador (%.2f, %.2f, %.2f)",
-                        player_int,
-                        if ok_sc and type(sx) == "number" then sx else ox,
-                        if ok_sc and type(sy) == "number" then sy else oy,
-                        if ok_sc and type(sz) == "number" then sz else oz,
-                        ox,
-                        oy,
-                        oz
-                    ))
-                    return ox, oy, oz, "mostrador_staff"
+            if ok_sc and type(sx) == "number" and type(sy) == "number" and type(sz) == "number" then
+                local target_int = if staff_int ~= 0 then staff_int else player_int
+                local ox, oy, oz = sx, sy, sz + 0.05
+                local placed = false
+
+                -- Intentar 0.85 m al frente del propio staff (mantiene el paquete en el mostrador interior)
+                local ok_off, fx, fy, fz = pcall(
+                    vise.native.call,
+                    "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS",
+                    "h,v3->v3",
+                    staff,
+                    0.0,
+                    0.85,
+                    0.05
+                )
+                if ok_off and type(fx) == "number" and type(fy) == "number" and type(fz) == "number" then
+                    if Customer.coords_match_player_interior(target_int, fx, fy, fz, sz) then
+                        ox, oy, oz = fx, fy, fz
+                        placed = true
+                    end
                 end
-                vise.log("[food_delivery] Offset 0.85 m frente al Staff cayó fuera del interior del jugador; usando respaldo interior.")
+
+                -- Alternativa: 0.85 m desde el staff hacia el jugador si permanece dentro de `target_int`
+                if not placed then
+                    local vx = px - sx
+                    local vy = py - sy
+                    local dist_sp = math.sqrt(vx * vx + vy * vy)
+                    if dist_sp > 0.15 then
+                        local step = math.min(0.85, dist_sp * 0.55)
+                        local tx = sx + (vx / dist_sp) * step
+                        local ty = sy + (vy / dist_sp) * step
+                        local tz = sz + 0.05
+                        if Customer.coords_match_player_interior(target_int, tx, ty, tz, sz) then
+                            ox, oy, oz = tx, ty, tz
+                        end
+                    end
+                end
+
+                vise.log(string.format(
+                    "[food_delivery] Paquete resuelto | origen_paquete=mostrador_staff | player_int=%d | staff_found=true | staff_int=%d | staff=(%.2f, %.2f, %.2f) -> pkg=(%.2f, %.2f, %.2f)",
+                    player_int, staff_int, sx, sy, sz, ox, oy, oz
+                ))
+                return ox, oy, oz, "mostrador_staff", staff, target_int
             end
         end
 
-        -- Prioridad 3: respaldo seguro SIEMPRE delante del jugador dentro del local (nunca en la calle)
+        -- Prioridad 3: restaurante no entrable / sin staff interior -> respaldo limpio 1.15 m delante del jugador
         local fx, fy, fz = px, py, pz - 0.35
-        local chosen_src = "respaldo_interior_jugador"
+        local chosen_src = "respaldo_frente_jugador"
         for _, fwd in ipairs({ 1.15, 0.70 }) do
             local ok_off, ox, oy, oz = pcall(
                 vise.native.call,
@@ -766,7 +919,6 @@ function M.attach(Customer: any, deps: any)
             end
         end
 
-        -- Sondeo de suelo interior estricto cerca de `pz` (nunca sondea al tejado ni a la calle exterior)
         local floor_fallback = pz - 0.85
         local gz = WorldNav.resolve_ground_z(fx, fy, pz, floor_fallback, {
             probe_offsets = { 0.4, 0.9 },
@@ -780,20 +932,80 @@ function M.attach(Customer: any, deps: any)
             gz = math.min(fz, pz - 0.25)
         end
         vise.log(string.format(
-            "[food_delivery] Paquete en respaldo interior=%d frente al jugador: (%.2f, %.2f, %.2f) [src=%s]",
-            player_int, fx, fy, gz, chosen_src
+            "[food_delivery] Paquete resuelto | origen_paquete=%s | player_int=%d | staff_found=%s | staff_int=%d | pkg=(%.2f, %.2f, %.2f)",
+            chosen_src, player_int, tostring(staff_found), staff_int, fx, fy, gz
         ))
-        return fx, fy, gz, chosen_src
+        return fx, fy, gz, chosen_src, staff, player_int
     end
 
-    -- Calcula la posición del 2.º paquete en pedidos dobles usando un offset lateral relativo al jugador (0.38 m)
-    -- verificando que sigue en el MISMO interior que el paquete 1/2 (nunca `+0.50` fijo en X mundial).
+    -- Asienta el prop recién spawneado sobre el mostrador/suelo interior y evita que PLACE_ENTITY_ON_GROUND_PROPERLY
+    -- lo expulse (> 2.5 m en horizontal o vertical, o fuera del interior) hacia la acera o tejado.
+    function Customer.anchor_counter_prop(
+        ent: string,
+        want_x: number,
+        want_y: number,
+        want_z: number,
+        player_int: number,
+        player_z: number
+    ): (number, number, number)
+        pcall(vise.native.call, "ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", ent, true, true, false)
+        pcall(vise.native.call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ent, want_x, want_y, want_z + 0.05, false, false, false, 0.0)
+        pcall(vise.native.call, "ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", ent, false)
+        pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ent, true)
+
+        local ok_c, rx, ry, rz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ent, false)
+        if ok_c and type(rx) == "number" and type(ry) == "number" and type(rz) == "number" then
+            local jumped_h = WorldNav.dist2d(want_x, want_y, rx, ry) > 2.5
+            local jumped_v = math.abs(rz - want_z) > 2.5
+            local left_int = player_int ~= 0 and not Customer.coords_match_player_interior(player_int, rx, ry, rz, player_z)
+            if jumped_h or jumped_v or left_int then
+                vise.log(string.format(
+                    "[food_delivery] Prop saltó tras PLACE_ENTITY_ON_GROUND_PROPERLY (%.2f,%.2f,%.2f -> %.2f,%.2f,%.2f; h=%s v=%s int=%s); restaurando en mostrador.",
+                    want_x, want_y, want_z, rx, ry, rz, tostring(jumped_h), tostring(jumped_v), tostring(left_int)
+                ))
+                pcall(vise.native.call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ent, want_x, want_y, want_z, false, false, false, 0.0)
+                pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ent, true)
+                return want_x, want_y, want_z
+            end
+            return rx, ry, rz
+        end
+        return want_x, want_y, want_z
+    end
+
+    -- Comprueba si el jugador está a <= radius del paquete O del NPC staff en el mostrador
+    -- (permite recoger siempre junto al dependiente incluso si el prop se desplazó un poco).
+    function Customer.is_near_package_or_staff(
+        px: number,
+        py: number,
+        pkg_x: number,
+        pkg_y: number,
+        pkg_z: number,
+        staff_ped: any,
+        radius: number
+    ): (boolean, number, number, number)
+        if WorldNav.dist2d(px, py, pkg_x, pkg_y) <= radius then
+            return true, pkg_x, pkg_y, pkg_z
+        end
+        if Entity.is_entity_valid(staff_ped) then
+            local ok_s, sx, sy, sz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", staff_ped :: string, false)
+            if ok_s and type(sx) == "number" and type(sy) == "number" and type(sz) == "number" then
+                if WorldNav.dist2d(px, py, sx, sy) <= radius then
+                    return true, sx, sy, sz
+                end
+            end
+        end
+        return false, pkg_x, pkg_y, pkg_z
+    end
+
+    -- Calcula la posición del 2.º o 3.º paquete en pedidos dobles/catering usando offset lateral relativo al jugador
+    -- verificando que sigue en el MISMO interior que el paquete 1 (nunca `+0.50` fijo en X mundial).
     function Customer.resolve_second_package_coords(
         ped: string,
         pkg1_x: number,
         pkg1_y: number,
         pkg1_z: number,
-        player_z: number
+        player_z: number,
+        slot_idx: number?
     ): (number, number, number)
         local ref_int = Customer.get_entity_interior(ped)
         if ref_int == 0 then
@@ -804,13 +1016,17 @@ function M.attach(Customer: any, deps: any)
         if ok_h and type(h_val) == "number" then
             hdg = h_val
         end
-        -- Vector lateral derecho del jugador en plano XY
         local rx = math.cos(hdg)
         local ry = math.sin(hdg)
         local fx = -math.sin(hdg)
         local fy = math.cos(hdg)
 
-        local candidates = {
+        local candidates = if (slot_idx or 2) >= 3 then {
+            { pkg1_x - rx * 0.38, pkg1_y - ry * 0.38 },
+            { pkg1_x - fx * 0.34, pkg1_y - fy * 0.34 },
+            { pkg1_x + rx * 0.38, pkg1_y + ry * 0.38 },
+            { pkg1_x - rx * 0.22, pkg1_y - ry * 0.22 },
+        } else {
             { pkg1_x + rx * 0.38, pkg1_y + ry * 0.38 },
             { pkg1_x - rx * 0.38, pkg1_y - ry * 0.38 },
             { pkg1_x - fx * 0.34, pkg1_y - fy * 0.34 },
@@ -822,6 +1038,69 @@ function M.attach(Customer: any, deps: any)
             end
         end
         return pkg1_x, pkg1_y, pkg1_z
+    end
+
+    -- Reubicación automática (una sola vez) si PICKUP_PACKAGE arrancó fuera (`pickup_interior_id == 0`)
+    -- y el jugador acaba de entrar al interior real del restaurante/tienda (`cur_int ~= 0`).
+    function Customer.maybe_relocate_packages_on_interior_enter(
+        ctx: MissionFlow.FlowContext,
+        ped: string,
+        px: number,
+        py: number,
+        pz: number,
+        Blips: any
+    ): boolean
+        if (ctx.data.pickup_interior_id or 0) ~= 0 then
+            return false
+        end
+        local cur_int = Customer.get_entity_interior(ped)
+        if cur_int == 0 then
+            return false
+        end
+
+        ctx.data.pickup_interior_id = cur_int
+        ctx.data.pickup_player_z = pz
+
+        local nx, ny, nz, src, staff_ped, target_int = Customer.resolve_package_spawn_coords(ctx.data.origin_store, ped, px, py, pz)
+        local final_int = if target_int ~= 0 then target_int else cur_int
+        ctx.data.pickup_interior_id = final_int
+        ctx.data.staff_ped = staff_ped
+
+        local p_idx: number = ctx.data.pickup_idx or 1
+        if ctx.data.stops ~= nil then
+            for idx, st in ipairs(ctx.data.stops) do
+                if not st.stowed then
+                    local tx, ty, tz = nx, ny, nz
+                    if idx > 1 then
+                        tx, ty, tz = Customer.resolve_second_package_coords(ped, nx, ny, nz, pz)
+                    end
+                    if st.prop ~= nil and Entity.is_entity_valid(st.prop) then
+                        tx, ty, tz = Customer.anchor_counter_prop(st.prop, tx, ty, tz, final_int, pz)
+                    end
+                    st.pkg_x, st.pkg_y, st.pkg_z = tx, ty, tz
+                    if idx == p_idx then
+                        ctx.data.pkg_x, ctx.data.pkg_y, ctx.data.pkg_z = tx, ty, tz
+                    end
+                end
+            end
+        else
+            ctx.data.pkg_x, ctx.data.pkg_y, ctx.data.pkg_z = nx, ny, nz
+            if ctx.data.prop ~= nil and Entity.is_entity_valid(ctx.data.prop) then
+                ctx.data.pkg_x, ctx.data.pkg_y, ctx.data.pkg_z = Customer.anchor_counter_prop(ctx.data.prop, nx, ny, nz, final_int, pz)
+            end
+        end
+
+        Blips.set_package_blip(ctx.data.pkg_x, ctx.data.pkg_y, ctx.data.pkg_z, ctx.data.is_restaurant == true)
+        vise.log(string.format(
+            "[food_delivery] Paquete reubicado automáticamente al entrar en interior=%d | origen_paquete=%s | staff_found=%s | pos=(%.2f, %.2f, %.2f)",
+            final_int,
+            src,
+            tostring(staff_ped ~= nil),
+            ctx.data.pkg_x,
+            ctx.data.pkg_y,
+            ctx.data.pkg_z
+        ))
+        return true
     end
 end
 
