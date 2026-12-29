@@ -2393,10 +2393,7 @@ function Cargo.stow_prop_in_trunk(prop: string, veh: string, item: OrderItem, pe
     pcall(vise.native.call, "ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", prop, false, false, false)
 
     local compact = Cargo.is_compact_open_vehicle(veh)
-    local off_x = slot_offset_x or 0.0
-    local px = (if compact then 0.0 else item.trunk_pos[1]) + (if compact then off_x * 0.45 else off_x)
-    local py = if compact then -0.55 else item.trunk_pos[2]
-    local pz = if compact then 0.35 else item.trunk_pos[3]
+    local px, py, pz, rx, ry, rz, dbg = State.world_mod.get_trunk_stow_offset(veh, item, slot_offset_x, compact)
 
     local function do_attach(): boolean
         local ok = pcall(
@@ -2404,7 +2401,7 @@ function Cargo.stow_prop_in_trunk(prop: string, veh: string, item: OrderItem, pe
             "ENTITY::ATTACH_ENTITY_TO_ENTITY",
             "h,h,i32,v3,v3,b,b,b,b,i32->",
             prop, veh, 0, px, py, pz,
-            item.trunk_rot[1], item.trunk_rot[2], item.trunk_rot[3],
+            rx, ry, rz,
             false, false, false, false, 2
         )
         local ok_a, is_att = pcall(vise.native.call, "ENTITY::IS_ENTITY_ATTACHED_TO_ENTITY", "h,h->b", prop, veh)
@@ -2412,14 +2409,17 @@ function Cargo.stow_prop_in_trunk(prop: string, veh: string, item: OrderItem, pe
     end
 
     if do_attach() then
+        State.world_mod.log_trunk_stow(CFG, dbg, true)
         return true
     end
     pcall(vise.native.call, "TASK::_REMOVE_TASK_CARRIABLE", "h->", prop)
     pcall(vise.native.call, "ENTITY::DETACH_ENTITY", "h,b,b->", prop, false, false)
     pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", prop, false)
     if do_attach() then
+        State.world_mod.log_trunk_stow(CFG, dbg, true)
         return true
     end
+    State.world_mod.log_trunk_stow(CFG, dbg, false)
     vise.log("[food_delivery] stow_prop_in_trunk: attach bloqueado tras reintento (" .. tostring(item.model) .. "); eliminando prop suelto.")
     Entity.delete_object_safe(prop)
     return false

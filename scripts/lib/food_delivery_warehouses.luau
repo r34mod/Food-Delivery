@@ -30,6 +30,7 @@ local WALLET_PATHSET = 0x96F2DE61 -- ViseHelpers.CURRENCY_HASHES.PATHSET_PLAYER_
 local BLIP_STYLE_STORE = 0xFF09764C
 local SPRITE_WAREHOUSE = 0x9386A142 -- joaat("blip_house") verified in 1.0.2.1
 local COLOR_WAREHOUSE = vise.joaat("COLOR_BLUE")
+local COLOR_WAREHOUSE_FORSALE = vise.joaat("COLOR_WHITE")
 local PHONE_SOUND_CUE = 0x175D347A
 
 local DEFAULT_CAM_HASH = vise.joaat("DEFAULT_SCRIPTED_CAMERA")
@@ -146,7 +147,7 @@ export type FleetVehicleSpec = {
     accent: { number },
 }
 
--- 8 almacenes reales en zonas industriales/comerciales por todo Leonida (coordenadas verificadas no hostiles)
+-- 15 almacenes reales repartidos por todo Leonida (coordenadas exteriores verificadas no hostiles)
 Warehouses.CATALOG = {
     {
         id = "wh_industrial_south",
@@ -172,13 +173,61 @@ Warehouses.CATALOG = {
         x = -1157.93,
         y = -134.54,
         z = 2.50,
-        price = 40000,
+        price = 35000,
         bonus_pct = 0.05,
         tier = 1,
         cam_angle = 1.25,
         cam_dist = 19.5,
         cam_height = 6.8,
         accent = { 0.72, 0.78, 0.86 },
+    },
+    {
+        id = "wh_marsh_bend",
+        name_es = "Depósito — Marsh Bend",
+        name_en = "Marsh Bend Depot",
+        zone = "Keys Norte",
+        x = -2356.60,
+        y = -3427.60,
+        z = 8.60,
+        price = 42000,
+        bonus_pct = 0.06,
+        tier = 1,
+        cam_angle = 1.55,
+        cam_dist = 19.5,
+        cam_height = 6.8,
+        accent = { 0.56, 0.78, 0.68 },
+    },
+    {
+        id = "wh_crosstown",
+        name_es = "Nave Urbana — Crosstown",
+        name_en = "Crosstown Urban Depot",
+        zone = "Downtown Sur",
+        x = -1407.90,
+        y = -702.20,
+        z = 3.20,
+        price = 48000,
+        bonus_pct = 0.06,
+        tier = 1,
+        cam_angle = 2.20,
+        cam_dist = 19.5,
+        cam_height = 6.8,
+        accent = { 0.76, 0.76, 0.86 },
+    },
+    {
+        id = "wh_tidepool_keys",
+        name_es = "Base Costera — Tidepool Keys",
+        name_en = "Tidepool Keys Depot",
+        zone = "Leonida Keys",
+        x = -2327.90,
+        y = -5696.80,
+        z = 3.60,
+        price = 55000,
+        bonus_pct = 0.07,
+        tier = 1,
+        cam_angle = 0.50,
+        cam_dist = 20.0,
+        cam_height = 7.0,
+        accent = { 0.42, 0.84, 0.86 },
     },
     {
         id = "wh_vice_north",
@@ -189,12 +238,28 @@ Warehouses.CATALOG = {
         y = 1947.69,
         z = 4.00,
         price = 65000,
-        bonus_pct = 0.10,
+        bonus_pct = 0.08,
         tier = 2,
         cam_angle = 2.10,
         cam_dist = 20.5,
         cam_height = 7.2,
         accent = { 0.90, 0.54, 0.66 },
+    },
+    {
+        id = "wh_cutwater",
+        name_es = "Muelle Logístico — Cutwater",
+        name_en = "Cutwater Logistics Bay",
+        zone = "Vice Oeste",
+        x = -981.10,
+        y = 1390.60,
+        z = 4.40,
+        price = 72000,
+        bonus_pct = 0.09,
+        tier = 2,
+        cam_angle = 1.90,
+        cam_dist = 20.5,
+        cam_height = 7.2,
+        accent = { 0.52, 0.76, 0.90 },
     },
     {
         id = "wh_lowlands_depot",
@@ -213,6 +278,22 @@ Warehouses.CATALOG = {
         accent = { 0.86, 0.74, 0.42 },
     },
     {
+        id = "wh_hillcrest_rural",
+        name_es = "Almacén Rural — Hillcrest",
+        name_en = "Hillcrest Rural Depot",
+        zone = "Periferia Norte",
+        x = -5458.20,
+        y = 3596.50,
+        z = 68.40,
+        price = 88000,
+        bonus_pct = 0.10,
+        tier = 2,
+        cam_angle = 2.85,
+        cam_dist = 20.5,
+        cam_height = 7.2,
+        accent = { 0.64, 0.80, 0.52 },
+    },
+    {
         id = "wh_marina_north",
         name_es = "Terminal Carga — Marina Norte",
         name_en = "North Marina Cargo Terminal",
@@ -227,6 +308,22 @@ Warehouses.CATALOG = {
         cam_dist = 21.0,
         cam_height = 7.5,
         accent = { 0.48, 0.82, 0.78 },
+    },
+    {
+        id = "wh_west_cape",
+        name_es = "Terminal Oeste — West Cape",
+        name_en = "West Cape Freight Bay",
+        zone = "Costa Oeste",
+        x = -6826.30,
+        y = 18.80,
+        z = 8.40,
+        price = 105000,
+        bonus_pct = 0.11,
+        tier = 2,
+        cam_angle = 0.90,
+        cam_dist = 21.0,
+        cam_height = 7.4,
+        accent = { 0.84, 0.66, 0.46 },
     },
     {
         id = "wh_grassrivers_hub",
@@ -245,6 +342,22 @@ Warehouses.CATALOG = {
         accent = { 0.50, 0.80, 0.58 },
     },
     {
+        id = "wh_north_surf",
+        name_es = "Centro Norte — North Surf",
+        name_en = "North Surf Distribution Hub",
+        zone = "Vice Beach Norte",
+        x = 1511.30,
+        y = 2052.30,
+        z = 5.60,
+        price = 128000,
+        bonus_pct = 0.14,
+        tier = 3,
+        cam_angle = 3.15,
+        cam_dist = 21.5,
+        cam_height = 7.6,
+        accent = { 0.94, 0.58, 0.72 },
+    },
+    {
         id = "wh_vice_beach_south",
         name_es = "Distribución — Vice Beach Sur",
         name_en = "South Beach Distribution",
@@ -252,7 +365,7 @@ Warehouses.CATALOG = {
         x = 1826.66,
         y = 917.05,
         z = 4.77,
-        price = 135000,
+        price = 145000,
         bonus_pct = 0.15,
         tier = 3,
         cam_angle = 3.40,
@@ -277,6 +390,34 @@ Warehouses.CATALOG = {
         accent = { 0.96, 0.82, 0.38 },
     },
 } :: { WarehouseSpec }
+
+-- 3 interiores físicos reales de garajes/naves industriales existentes en GTA VI 1.0.2.1 (colisión sólida verificada):
+--   Tier 1: Canal Yard Garage  | Tier 2: Foundry Garage  | Tier 3: Tandem Garage (doble bahía)
+local WAREHOUSE_INTERIORS: { [number]: {
+    name: string,
+    spawn_x: number, spawn_y: number, spawn_z: number, spawn_hdg: number,
+    exit_x: number, exit_y: number, exit_z: number,
+    desk_x: number, desk_y: number, desk_z: number,
+} } = {
+    [1] = {
+        name = "Canal Yard Depot Interior",
+        spawn_x = -1366.79, spawn_y = -378.48, spawn_z = 4.05, spawn_hdg = 2.40,
+        exit_x = -1364.80, exit_y = -376.60, exit_z = 4.05,
+        desk_x = -1369.25, desk_y = -379.58, desk_z = 4.05,
+    },
+    [2] = {
+        name = "Foundry Logistics Interior",
+        spawn_x = -347.11, spawn_y = 1709.13, spawn_z = 3.84, spawn_hdg = 1.05,
+        exit_x = -344.20, exit_y = 1708.10, exit_z = 3.84,
+        desk_x = -348.79, desk_y = 1708.18, desk_z = 3.84,
+    },
+    [3] = {
+        name = "Tandem Flagship Hub Interior",
+        spawn_x = 1661.24, spawn_y = 447.45, spawn_z = 3.02, spawn_hdg = 1.35,
+        exit_x = 1657.20, exit_y = 446.10, exit_z = 3.02,
+        desk_x = 1659.90, desk_y = 446.06, desk_z = 3.02,
+    },
+}
 
 -- 9 vehículos reales de reparto verificados en GTA VI 1.0.2.1 (6 furgonetas + 3 camiones)
 Warehouses.VEHICLE_CATALOG = {
@@ -731,6 +872,11 @@ function Warehouses.new(deps: {
         owned_vehicles = { veh_rumpo = true } :: { [string]: boolean },
         active_vehicle_id = "veh_rumpo",
         blips = {} :: { [string]: number },
+        blip_states = {} :: { [string]: string }, -- [wh.id] = "owned" | "for_sale"
+        wh_styles_initialized = false,
+        wh_forsale_style_hash = nil :: number?,
+        wh_owned_style_hash = nil :: number?,
+        wh_blips_initial_done = false,
         gps_blip_id = nil :: number?,
         active_page_id = nil :: number?,
         hud_open = false,
@@ -779,6 +925,21 @@ function Warehouses.new(deps: {
         fonts_init = false,
         font_hdr = nil :: number?,
         font_body = nil :: number?,
+
+        -- Estado de interior de almacén en propiedad (entrada/salida con fundido seguro)
+        inside_wh_id = nil :: string?,
+        inside_tier = 1,
+        wh_prompt_owned = false,
+        fade_alpha = 0.0,
+        fade_tx = nil :: {
+            phase: "fade_out" | "stream" | "fade_in",
+            timer: number,
+            tx: number, ty: number, tz: number, hdg: number,
+            entering_wh_id: string?,
+            entering_tier: number?,
+            ped_frozen: boolean,
+            focus_set: boolean,
+        }?,
 
         -- Pure-Lua snapshot read by `vise.ui.on_hud` (ZERO native calls on HUD thread)
         render_snap = {
@@ -1140,12 +1301,47 @@ function Warehouses.new(deps: {
     end
 
     -- ------------------------------------------------------------------------
-    -- Blips dedicados en mapa/minimapa para almacenes comprados + GPS
+    -- Blips dedicados en mapa/minimapa para TODOS los almacenes (8/8: en venta + en propiedad)
     -- ------------------------------------------------------------------------
+    local function ensure_warehouse_blip_styles()
+        if self.wh_styles_initialized then
+            return
+        end
+        if GameUI.map == nil or type(GameUI.map.style) ~= "function" then
+            return
+        end
+        self.wh_styles_initialized = true
+
+        -- 1) Almacén en venta: casa blanca sobre fondo negro
+        local ok_fs, st_fs = pcall(GameUI.map.style, "food_delivery_wh_forsale", {
+            parent = BLIP_STYLE_STORE,
+            sprite = SPRITE_WAREHOUSE,
+            sprite_color = 0xFFFFFF,
+            frame_color = 0x111111,
+            size = 1.0,
+        })
+        if ok_fs and type(st_fs) == "number" and st_fs ~= 0 then
+            self.wh_forsale_style_hash = st_fs
+        end
+
+        -- 2) Almacén en propiedad: casa azul Vice Eats sobre fondo marino
+        local ok_ow, st_ow = pcall(GameUI.map.style, "food_delivery_wh_owned", {
+            parent = BLIP_STYLE_STORE,
+            sprite = SPRITE_WAREHOUSE,
+            sprite_color = 0x4C9EFF,
+            frame_color = 0x0F2B46,
+            size = 1.15,
+        })
+        if ok_ow and type(st_ow) == "number" and st_ow ~= 0 then
+            self.wh_owned_style_hash = st_ow
+        end
+    end
+
     local function remove_blip_safe(bid: number?)
         if type(bid) ~= "number" or bid == 0 then
             return
         end
+        pcall(GameUI.remove_blip, bid)
         if vise.native.available() and vise.native.resolve("MAP::REMOVE_BLIP") ~= nil then
             local b = buffer.create(4)
             buffer.writei32(b, 0, bid)
@@ -1164,7 +1360,9 @@ function Warehouses.new(deps: {
         for id, bid in pairs(self.blips) do
             remove_blip_safe(bid)
             self.blips[id] = nil
+            self.blip_states[id] = nil
         end
+        self.wh_blips_initial_done = false
         self.clear_gps_blip()
     end
 
@@ -1172,18 +1370,61 @@ function Warehouses.new(deps: {
         if not vise.native.available() or not Blips.is_world_ready_for_blips() then
             return
         end
+        ensure_warehouse_blip_styles()
+
+        local changed = 0
+        local total_active = 0
+        local owned_blips = 0
+        local forsale_blips = 0
+
         for _, wh in ipairs(safe_list(Warehouses.CATALOG)) do
             local is_owned = self.owned[wh.id] == true
+            local want_state = if is_owned then "owned" else "for_sale"
             local existing = self.blips[wh.id]
-            if is_owned and existing == nil then
-                local bid = Blips.create_map_blip(wh.x, wh.y, wh.z, nil, BLIP_STYLE_STORE, SPRITE_WAREHOUSE, COLOR_WAREHOUSE, 0.90, get_wh_name(wh))
+            local cur_state = self.blip_states[wh.id]
+            local alive = existing ~= nil and (type(Blips.is_blip_alive) ~= "function" or Blips.is_blip_alive(existing))
+
+            if (not alive) or cur_state ~= want_state then
+                if existing ~= nil then
+                    remove_blip_safe(existing)
+                    self.blips[wh.id] = nil
+                    self.blip_states[wh.id] = nil
+                end
+                local cstyle = if is_owned then self.wh_owned_style_hash else self.wh_forsale_style_hash
+                local fcolor = if is_owned then COLOR_WAREHOUSE else COLOR_WAREHOUSE_FORSALE
+                local scale = if is_owned then 1.15 else 1.0
+                local bid = Blips.create_map_blip(wh.x, wh.y, wh.z, cstyle, BLIP_STYLE_STORE, SPRITE_WAREHOUSE, fcolor, scale, get_wh_name(wh))
                 if type(bid) == "number" and bid ~= 0 then
                     self.blips[wh.id] = bid
+                    self.blip_states[wh.id] = want_state
+                    changed += 1
                 end
-            elseif (not is_owned) and existing ~= nil then
-                remove_blip_safe(existing)
-                self.blips[wh.id] = nil
             end
+
+            if self.blips[wh.id] ~= nil then
+                total_active += 1
+                if self.blip_states[wh.id] == "owned" then
+                    owned_blips += 1
+                else
+                    forsale_blips += 1
+                end
+            end
+        end
+
+        if total_active > 0 then
+            self.wh_blips_initial_done = true
+        end
+        if changed > 0 then
+            vise.log(string.format(
+                "[food_delivery] Blips almacenes sincronizados: %d/%d activos (owned=%d, for_sale=%d, actualizados=%d | styles: for_sale=%s owned=%s)",
+                total_active,
+                #Warehouses.CATALOG,
+                owned_blips,
+                forsale_blips,
+                changed,
+                tostring(self.wh_forsale_style_hash ~= nil),
+                tostring(self.wh_owned_style_hash ~= nil)
+            ))
         end
     end
 
@@ -1192,7 +1433,12 @@ function Warehouses.new(deps: {
         if not vise.native.available() then
             return
         end
-        local bid = Blips.create_map_blip(wh.x, wh.y, wh.z, nil, BLIP_STYLE_STORE, SPRITE_WAREHOUSE, COLOR_WAREHOUSE, 0.90, get_wh_name(wh))
+        ensure_warehouse_blip_styles()
+        local is_owned = self.owned[wh.id] == true
+        local cstyle = if is_owned then self.wh_owned_style_hash else self.wh_forsale_style_hash
+        local fcolor = if is_owned then COLOR_WAREHOUSE else COLOR_WAREHOUSE_FORSALE
+        local scale = if is_owned then 1.15 else 1.0
+        local bid = Blips.create_map_blip(wh.x, wh.y, wh.z, cstyle, BLIP_STYLE_STORE, SPRITE_WAREHOUSE, fcolor, scale, get_wh_name(wh))
         if type(bid) == "number" and bid ~= 0 then
             self.gps_blip_id = bid
         end
@@ -1381,6 +1627,17 @@ function Warehouses.new(deps: {
         })
         if #stops == 0 then
             return
+        end
+
+        -- Si el jugador arranca ruta logística estando dentro del almacén, salir primero a la fachada exterior
+        if self.inside_wh_id ~= nil then
+            local ped = Entity.get_player_ped()
+            self.inside_wh_id = nil
+            if ped ~= nil and vise.native.available() then
+                pcall(vise.native.call, "STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", wh.x, wh.y, wh.z)
+                local gz = WorldNav.resolve_ground_z(wh.x, wh.y, wh.z + 2.0, wh.z)
+                pcall(vise.native.call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, wh.x, wh.y, gz + 0.1, false, false, false, 0.0)
+            end
         end
 
         local van_model = self.get_active_vehicle_model() or State.world_mod.choose_logistics_van_model(Data)
@@ -2081,6 +2338,7 @@ function Warehouses.new(deps: {
                 self.prev_keys[vk] = ok and d == true
             end
         end
+        self.sync_owned_blips()
         play_ui_chime()
         refresh_render_snap()
         vise.log("[food_delivery] Vice Eats Logistics (Homestead HUD F9 + Live 3D Preview) abierto.")
@@ -2426,12 +2684,251 @@ function Warehouses.new(deps: {
         draw_outline(ui, x, y, w, h, 1.0, 1.0, 1.0, 0.14, 1, 1.0)
     end
 
+    local function wh_prompt_label(kind: string): string
+        local lang = L10n.active_lang
+        if kind == "enter" then
+            if lang == "es" then return "ENTRAR AL ALMACÉN"
+            elseif lang == "fr" then return "ENTRER DANS L'ENTREPÔT"
+            elseif lang == "pt" then return "ENTRAR NO ARMAZÉM"
+            elseif lang == "de" then return "LAGER BETRETEN"
+            else return "ENTER WAREHOUSE" end
+        elseif kind == "exit" then
+            if lang == "es" then return "SALIR DEL ALMACÉN"
+            elseif lang == "fr" then return "SORTIR DE L'ENTREPÔT"
+            elseif lang == "pt" then return "SAIR DO ARMAZÉM"
+            elseif lang == "de" then return "LAGER VERLASSEN"
+            else return "EXIT WAREHOUSE" end
+        else
+            if lang == "es" then return "TERMINAL LOGÍSTICO (F9)"
+            elseif lang == "fr" then return "TERMINAL LOGISTIQUE (F9)"
+            elseif lang == "pt" then return "TERMINAL LOGÍSTICO (F9)"
+            elseif lang == "de" then return "LOGISTIK-TERMINAL (F9)"
+            else return "LOGISTICS TERMINAL (F9)" end
+        end
+    end
+
+    local function begin_warehouse_teleport(tx: number, ty: number, tz: number, hdg: number, entering_wh_id: string?, entering_tier: number?)
+        if self.fade_tx ~= nil or not vise.native.available() then
+            return
+        end
+        if self.wh_prompt_owned then
+            Hud.hide_context_prompt()
+            self.wh_prompt_owned = false
+        end
+        play_ui_chime()
+        local ped = Entity.get_player_ped()
+        local frozen = false
+        if ped ~= nil then
+            pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, true)
+            frozen = true
+        end
+        self.fade_tx = {
+            phase = "fade_out",
+            timer = 0.0,
+            tx = tx,
+            ty = ty,
+            tz = tz,
+            hdg = hdg,
+            entering_wh_id = entering_wh_id,
+            entering_tier = entering_tier,
+            ped_frozen = frozen,
+            focus_set = false,
+        }
+    end
+
+    local function abort_warehouse_teleport_safe()
+        local tx = self.fade_tx
+        self.fade_tx = nil
+        self.fade_alpha = 0.0
+        if tx ~= nil and vise.native.available() then
+            if tx.focus_set then
+                pcall(vise.native.call, "STREAMING::CLEAR_FOCUS", "->")
+            end
+            if tx.ped_frozen then
+                local ped = Entity.get_player_ped()
+                if ped ~= nil then
+                    pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, false)
+                end
+            end
+        end
+    end
+
+    local function tick_warehouse_interior(dt: number)
+        -- 1) Procesar transición con fundido suave + precarga de colisiones/interior
+        local tx = self.fade_tx
+        if tx ~= nil then
+            disable_gameplay_controls()
+            tx.timer += dt
+            if tx.phase == "fade_out" then
+                self.fade_alpha = math.clamp(tx.timer / 0.28, 0.0, 1.0)
+                if tx.timer >= 0.28 then
+                    tx.phase = "stream"
+                    tx.timer = 0.0
+                    self.fade_alpha = 1.0
+                    if vise.native.available() then
+                        pcall(vise.native.call, "STREAMING::SET_FOCUS_POS_AND_VEL", "v3,v3->", tx.tx, tx.ty, tx.tz, 0.0, 0.0, 0.0)
+                        pcall(vise.native.call, "STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", tx.tx, tx.ty, tx.tz)
+                        tx.focus_set = true
+                        if vise.native.resolve("INTERIOR::GET_INTERIOR_AT_COORDS") ~= nil
+                            and vise.native.resolve("INTERIOR::PIN_INTERIOR_IN_MEMORY") ~= nil
+                        then
+                            local ok_i, iid = pcall(vise.native.call, "INTERIOR::GET_INTERIOR_AT_COORDS", "v3->i32", tx.tx, tx.ty, tx.tz)
+                            if ok_i and type(iid) == "number" and iid ~= 0 then
+                                pcall(vise.native.call, "INTERIOR::PIN_INTERIOR_IN_MEMORY", "i32->", iid)
+                            end
+                        end
+                    end
+                end
+            elseif tx.phase == "stream" then
+                self.fade_alpha = 1.0
+                if tx.timer >= 0.42 then
+                    local ped = Entity.get_player_ped()
+                    if ped ~= nil and vise.native.available() then
+                        local gz = WorldNav.resolve_ground_z(tx.tx, tx.ty, tx.tz + 1.5, tx.tz)
+                        local safe_z = if math.abs(gz - tx.tz) <= 2.5 then gz else tx.tz
+                        pcall(vise.native.call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, tx.tx, tx.ty, safe_z + 0.08, false, false, false, 0.0)
+                        pcall(vise.native.call, "ENTITY::SET_ENTITY_HEADING", "h,f32->", ped, tx.hdg)
+                    end
+                    self.inside_wh_id = tx.entering_wh_id
+                    if tx.entering_tier ~= nil then
+                        self.inside_tier = tx.entering_tier
+                    end
+                    if tx.focus_set and vise.native.available() then
+                        pcall(vise.native.call, "STREAMING::CLEAR_FOCUS", "->")
+                        tx.focus_set = false
+                    end
+                    if tx.ped_frozen and vise.native.available() then
+                        if ped ~= nil then
+                            pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, false)
+                        end
+                        tx.ped_frozen = false
+                    end
+                    tx.phase = "fade_in"
+                    tx.timer = 0.0
+                    vise.log(string.format(
+                        "[food_delivery] Almacén interior transición completada: inside_wh=%s tier=%d en (%.2f, %.2f, %.2f)",
+                        tostring(self.inside_wh_id),
+                        self.inside_tier,
+                        tx.tx, tx.ty, tx.tz
+                    ))
+                end
+            else -- "fade_in"
+                self.fade_alpha = math.clamp(1.0 - (tx.timer / 0.32), 0.0, 1.0)
+                if tx.timer >= 0.32 then
+                    self.fade_alpha = 0.0
+                    self.fade_tx = nil
+                end
+            end
+            return
+        end
+
+        -- 2) Prompts de entrada (exterior de almacén en propiedad) / salida + oficina (interior)
+        local j = get_job()
+        local job_st = if j ~= nil and j:is_running() then tostring(j:current_state() or "running") else "IDLE"
+        local can_prompt = (not self.hud_open)
+            and (not Hud.stats_panel_open)
+            and (job_st == "IDLE" or job_st == "go_to_next_pickup")
+        local ped = Entity.get_player_ped()
+        local ok_p, px, py, pz = WorldNav.player_coords()
+
+        if not can_prompt or ped == nil or not ok_p or Entity.is_player_in_any_vehicle(ped) then
+            if self.wh_prompt_owned then
+                Hud.hide_context_prompt()
+                self.wh_prompt_owned = false
+            end
+            return
+        end
+
+        -- Dentro de un almacén en propiedad: salida en puerta + terminal logístico F9 en oficina
+        if self.inside_wh_id ~= nil then
+            local interior = WAREHOUSE_INTERIORS[self.inside_tier] or WAREHOUSE_INTERIORS[1]
+            local dist_center = WorldNav.dist2d(px, py, interior.spawn_x, interior.spawn_y)
+            if dist_center > 45.0 then
+                -- El jugador salió por otro medio (p. ej. teletransporte externo)
+                self.inside_wh_id = nil
+                if self.wh_prompt_owned then
+                    Hud.hide_context_prompt()
+                    self.wh_prompt_owned = false
+                end
+                return
+            end
+
+            local d_exit = WorldNav.dist2d(px, py, interior.exit_x, interior.exit_y)
+            local d_desk = WorldNav.dist2d(px, py, interior.desk_x, interior.desk_y)
+            if d_exit <= 2.6 and d_exit <= d_desk then
+                self.wh_prompt_owned = true
+                if Hud.update_context_prompt(wh_prompt_label("exit"), interior.exit_x, interior.exit_y, interior.exit_z) then
+                    local ret_wh = find_wh_by_id(self.inside_wh_id) or Warehouses.CATALOG[1]
+                    begin_warehouse_teleport(ret_wh.x, ret_wh.y, ret_wh.z, 0.0, nil, nil)
+                end
+                return
+            elseif d_desk <= 2.8 then
+                self.wh_prompt_owned = true
+                if Hud.update_context_prompt(wh_prompt_label("desk"), interior.desk_x, interior.desk_y, interior.desk_z) then
+                    Hud.hide_context_prompt()
+                    self.wh_prompt_owned = false
+                    self.section = 1
+                    self.subtab[1] = 1
+                    self.open()
+                end
+                return
+            end
+
+            if self.wh_prompt_owned then
+                Hud.hide_context_prompt()
+                self.wh_prompt_owned = false
+            end
+            return
+        end
+
+        -- Exterior: comprobar proximidad a la puerta de cualquier almacén EN PROPIEDAD (<= 3.5 m)
+        local near_wh: WarehouseSpec? = nil
+        local best_d = 3.501
+        for _, wh in ipairs(safe_list(Warehouses.CATALOG)) do
+            if self.owned[wh.id] == true then
+                local d2 = WorldNav.dist2d(px, py, wh.x, wh.y)
+                if d2 < best_d and math.abs(pz - wh.z) <= 3.5 then
+                    best_d = d2
+                    near_wh = wh
+                end
+            end
+        end
+
+        if near_wh ~= nil then
+            self.wh_prompt_owned = true
+            if Hud.update_context_prompt(wh_prompt_label("enter"), near_wh.x, near_wh.y, near_wh.z) then
+                local tier = math.clamp(near_wh.tier or 1, 1, 3)
+                local interior = WAREHOUSE_INTERIORS[tier] or WAREHOUSE_INTERIORS[1]
+                begin_warehouse_teleport(interior.spawn_x, interior.spawn_y, interior.spawn_z, interior.spawn_hdg, near_wh.id, tier)
+            end
+        elseif self.wh_prompt_owned then
+            Hud.hide_context_prompt()
+            self.wh_prompt_owned = false
+        end
+    end
+
     local function render_hud()
-        if self.unloaded or not self.hud_open then
+        if self.unloaded then
             return
         end
         local ui: any = if type(vise) == "table" then (vise :: any).ui else nil
         if type(ui) ~= "table" or type(ui.draw_rect) ~= "function" then
+            return
+        end
+
+        -- Cortina de fundido suave al entrar/salir de un interior de almacén (cero riesgo de pantalla negra al descargar)
+        if self.fade_alpha > 0.01 then
+            local fvw, fvh = 1920, 1080
+            if type(ui.viewport_size) == "function" then
+                local ok_vp, rw, rh = pcall(ui.viewport_size)
+                if ok_vp and finite(rw) and finite(rh) and rw >= 320 and rh >= 240 then
+                    fvw, fvh = rw, rh
+                end
+            end
+            ui.draw_rect(0, 0, fvw, fvh, 0.0, 0.0, 0.0, math.clamp(self.fade_alpha, 0.0, 1.0), 0)
+        end
+
+        if not self.hud_open then
             return
         end
 
@@ -2781,7 +3278,7 @@ function Warehouses.new(deps: {
             table.clear(self.pending_thumb_logs)
         end
         self.blips_sync_timer += dt
-        if self.blips_sync_timer >= 3.0 then
+        if (not self.wh_blips_initial_done) or self.blips_sync_timer >= 3.0 then
             self.blips_sync_timer = 0.0
             self.sync_owned_blips()
         end
@@ -2803,12 +3300,18 @@ function Warehouses.new(deps: {
                 self.close_block_timer -= dt
                 disable_gameplay_controls()
             end
+            tick_warehouse_interior(dt)
         end
     end
 
     function self.unload()
         self.unloaded = true
         self.hud_open = false
+        if self.wh_prompt_owned then
+            Hud.hide_context_prompt()
+            self.wh_prompt_owned = false
+        end
+        abort_warehouse_teleport_safe()
         teardown_preview(false)
         self.clear_all_blips()
     end

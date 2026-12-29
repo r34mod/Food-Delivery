@@ -3,33 +3,99 @@
 -- Food Delivery Mod — VICE EATS Phone App Module
 -- Module: K:\Juegos\VODKA\scripts\lib\food_delivery_app.luau
 --
--- Phone Integration Investigation (VISE 1.1 / GTA VI 1.0.2.1):
---   OPTION A (Native GTA VI Phone Home-Screen Tile) IS SUPPORTED in VISE 1.1!
---   Verified live in `vise.log` & `scripts/lib/phone_comms.luau`:
---     - `vise.gameui.picture_rgba("vice_eats_icon", 32, 32, rgba_buf)`
---     - `vise.gameui.phone.app_add("vice_eats", "Vice Eats", icon_key)`
---     - `vise.gameui.phone.app_poll(app_id)` (fires when player taps the tile)
---     - `vise.gameui.phone.app_remove(app_id)` (clean unmount on script unload)
---     - `VISE::_PHONE_PLAY_SOUND("u32->b", 0x175D347A)` (native notification chime)
---   Interactive screens use 100% native `GameUI.menu` + `GameUI.hint` (ZERO
---   custom `vise.ui.draw_rect` overlays; works with keyboard & PS5/Xbox pads).
---   Automatic OPTION B fallback: if `vise.gameui.phone` is unavailable on a host,
---   the exact same app opens cleanly via F11 (`STATS_PANEL_KEY_PC`) or optional
---   gamepad shortcut (`LB + DPAD_DOWN`).
+-- Architecture (VISE 1.1 / GTA VI 1.0.2.1 — BrowserMod + PhoneApp pattern):
+--   - Native phone home tile: `vise.gameui.picture_rgba` +
+--     `vise.gameui.phone.app_add("vice_eats", "Vice Eats", icon_key)` +
+--     `app_poll(app_id)` + `app_remove(app_id)` on unload.
+--   - Custom phone-screen HUD drawn via ONE `vise.ui.on_hud` callback reading
+--     strictly a pure-Lua `render_snap` updated inside `tick(dt)` (ZERO native
+--     calls in `on_hud`), clipped to `vise.gameui.phone.screen_rect()` with
+--     fallback `{ x = 0.775, y = 0.445, w = 0.175, h = 0.485 }`.
+--   - Home retention via `vise.gameui.phone.overlay_set(app_id, true/false)`.
+--   - Full control blocking (22 nav/phone hashes + 10 combat/action/camera)
+--     while open and across a 0.30 s close grace window (`block_until`,
+--     extended while Back/B/RMB remain held).
+--   - Clean sequential `phone_away` via `PAD::SET_CONTROL_VALUE_NEXT_FRAME`
+--     (`INPUT_GAME_MENU_CANCEL` -> `INPUT_FRONTEND_CANCEL` -> `INPUT_PHONE`)
+--     ONLY when accepting an offer or going online from the phone (NEVER
+--     `CLEAR_PED_TASKS`). Pressing Back from Home cleanly returns to phone home.
 -- ============================================================================
 
 local WorldNav = require("world_nav")
-local GameUI = require("game_ui")
 
 local App = {}
 
 local PHONE_SOUND_CUE = 0x175D347A
-local OVERLAY_TOKEN = 91042
 local APP_TILE_ID = "vice_eats"
 local APP_TILE_LABEL = "Vice Eats"
 local MOUNT_RETRY_SECONDS = 2.5
-local OPEN_APP_COOLDOWN_S = 0.45 -- debounce estricto para impedir cualquier doble apertura seguida
-local MENU_INPUT_GUARD_S = 0.25 -- cooldown de seguridad al abrir cada pantalla
+local OPEN_APP_COOLDOWN_S = 0.35
+local CLOSE_GRACE_SECONDS = 0.30
+local PHONE_AWAY_STEP_S = 0.10
+
+-- Zona útil interior del cristal del móvil en mano en GTA VI (16:9),
+-- respetando el bisel metálico derecho, la barra superior del reloj/temperatura y el borde inferior.
+-- (Ajustable libremente si usas otra relación de aspecto o FOV.)
+local PHONE_IN_HAND_RECT = {
+    x = 0.342,
+    y = 0.235,
+    w = 0.172,
+    h = 0.565,
+}
+
+-- Respaldo compacto abajo a la derecha ÚNICAMENTE para F11 / LB+DPAD_DOWN con el móvil guardado
+local COMPACT_F11_RECT = {
+    x = 0.775,
+    y = 0.445,
+    w = 0.175,
+    h = 0.485,
+}
+
+-- Keyboard / Mouse virtual key codes
+local VK_RBUTTON = 0x02
+local VK_BACK = 0x08
+local VK_RETURN = 0x0D
+local VK_SPACE = 0x20
+local VK_UP = 0x26
+local VK_DOWN = 0x28
+local VK_W = 0x57
+local VK_S = 0x53
+
+-- 22 GTA VI 1.0.2.1 navigation/phone control hashes + 10 combat/action/camera hashes
+local BLOCK_CONTROL_HASHES: { number } = {
+    -- Navigation & Phone (22 verified hashes)
+    0x911CB09E, 0x0DC15ADD, 0x6319DB71,
+    0x4403F97F, 0xB1DA5574, 0x05CA7C52,
+    0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4,
+    0x65F9EC5B, 0x82A9B758, 0xDEB34313,
+    0x43DBF61F, 0x37933367, 0xC7B5340A,
+    0x308588E6, 0x22A3B800, 0x156F7119,
+    0xD596CFB0, 0x771D6E13, 0x7C0162C0,
+    0x4CF871D0,
+    -- Combat / Action / Camera (10 hashes)
+    vise.joaat("INPUT_JUMP"),
+    vise.joaat("INPUT_RELOAD"),
+    vise.joaat("INPUT_ATTACK"),
+    vise.joaat("INPUT_ATTACK2"),
+    vise.joaat("INPUT_AIM"),
+    vise.joaat("INPUT_COVER"),
+    vise.joaat("INPUT_OPEN_WHEEL_MENU"),
+    vise.joaat("INPUT_SELECT_WEAPON"),
+    vise.joaat("INPUT_VEH_HANDBRAKE"),
+    vise.joaat("INPUT_LOOK_BEHIND"),
+}
+
+-- Unbound gamepad read hashes (DualSense / Xbox fallback alongside vise.input.pad_is_down)
+local PAD_HASH_UP = { 0x911CB09E, 0x0DC15ADD, 0x6319DB71 }
+local PAD_HASH_DOWN = { 0x4403F97F, 0xB1DA5574, 0x05CA7C52 }
+local PAD_HASH_ACCEPT = { 0x43DBF61F, 0x37933367, 0xC7B5340A }
+local PAD_HASH_BACK = { 0x308588E6, 0x22A3B800, 0x156F7119 }
+
+local PHONE_AWAY_ACTIONS: { number } = {
+    vise.joaat("INPUT_GAME_MENU_CANCEL"),
+    vise.joaat("INPUT_FRONTEND_CANCEL"),
+    vise.joaat("INPUT_PHONE"),
+}
 
 export type AppOffer = {
     store: any,
@@ -48,9 +114,18 @@ export type AppOffer = {
     est_pay: number,
 }
 
+type UiRow = {
+    kind: "info" | "action" | "toggle" | "danger",
+    label: string,
+    sub: string?,
+    right: string?,
+    value: boolean?,
+    selectable: boolean,
+    action: (() -> ())?,
+}
+
 -- ============================================================================
 -- 1) Procedural 32x32 RGBA Icon for GTA VI's Native Phone Home Grid
---    (Emerald green rounded tile with golden delivery bag + white highlight)
 -- ============================================================================
 local function build_vice_eats_icon_rgba(): buffer
     local w, h = 32, 32
@@ -58,7 +133,6 @@ local function build_vice_eats_icon_rgba(): buffer
     for y = 0, h - 1 do
         for x = 0, w - 1 do
             local off = (y * w + x) * 4
-            -- Rounded square mask (radius 6 px)
             local dx = math.max(0, math.max(6 - x, x - 25))
             local dy = math.max(0, math.max(6 - y, y - 25))
             local inside = (dx * dx + dy * dy) <= 36
@@ -68,18 +142,14 @@ local function build_vice_eats_icon_rgba(): buffer
                 buffer.writeu8(buf, off + 2, 0)
                 buffer.writeu8(buf, off + 3, 0)
             else
-                -- Vertical emerald gradient background
                 local t = y / 31.0
                 local r = math.floor(18 + t * 10)
                 local g = math.floor(168 - t * 38)
                 local b = math.floor(96 - t * 22)
 
-                -- Bag handle (gold arch at top)
                 local is_handle = (y >= 7 and y <= 11) and (x == 12 or x == 13 or x == 18 or x == 19)
                     or (y >= 6 and y <= 7 and x >= 12 and x <= 19)
-                -- Bag body (warm white / cream rectangle)
                 local is_bag = (y >= 11 and y <= 24) and (x >= 9 and x <= 22)
-                -- Gold accent stripe / lightning chevron across bag
                 local is_stripe = is_bag and ((y == 16 or y == 17) or (y == 15 and x >= 14 and x <= 19) or (y == 18 and x >= 12 and x <= 17))
 
                 if is_stripe then
@@ -117,7 +187,95 @@ function App.play_phone_sound()
 end
 
 -- ============================================================================
--- 2) Runtime Instance (decoupled Logic + Native Phone Bridge + GameUI.menu UI)
+-- Pure-Lua HUD helpers (used ONLY inside `vise.ui.on_hud` — ZERO natives)
+-- ============================================================================
+local function finite(v: any): boolean
+    return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function draw_grad(
+    ui: any,
+    x: number, y: number, w: number, h: number,
+    r0: number, g0: number, b0: number, a0: number,
+    r1: number, g1: number, b1: number, a1: number,
+    vertical: boolean
+)
+    if w <= 0 or h <= 0 then
+        return
+    end
+    if type(ui.draw_rect_gradient) == "function" then
+        local ok, drawn = pcall(ui.draw_rect_gradient, x, y, w, h, r0, g0, b0, a0, r1, g1, b1, a1, if vertical then 1 else 0)
+        if ok and drawn ~= false then
+            return
+        end
+    end
+    if type(ui.draw_rect) ~= "function" then
+        return
+    end
+    local bands = 4
+    local span = if vertical then h else w
+    local step = span / bands
+    for i = 0, bands - 1 do
+        local t = i / (bands - 1)
+        local r = r0 + (r1 - r0) * t
+        local g = g0 + (g1 - g0) * t
+        local b = b0 + (b1 - b0) * t
+        local a = a0 + (a1 - a0) * t
+        if vertical then
+            ui.draw_rect(x, y + i * step, w, step + 0.6, r, g, b, a, 0)
+        else
+            ui.draw_rect(x + i * step, y, step + 0.6, h, r, g, b, a, 0)
+        end
+    end
+end
+
+local function measure_px(ui: any, text: string, size: number, weight: number): number
+    if type(ui.measure_text_px) == "function" then
+        local ok, w = pcall(ui.measure_text_px, text, size, weight)
+        if ok and finite(w) and w > 0 then
+            return w
+        end
+    end
+    if type(ui.measure_text) == "function" then
+        local ok, w = pcall(ui.measure_text, text)
+        if ok and finite(w) and w > 0 then
+            return w
+        end
+    end
+    return #text * size * 0.50
+end
+
+local function paint_text(ui: any, x: number, y: number, text: string, size: number, r: number, g: number, b: number, a: number, weight: number)
+    if type(ui.draw_text_px) == "function" then
+        local ok, drawn = pcall(ui.draw_text_px, x, y, text, size, r, g, b, a, weight, 0)
+        if ok and drawn ~= false then
+            return
+        end
+    end
+    if type(ui.draw_text) == "function" then
+        ui.draw_text(x, y, text, r, g, b, a)
+    end
+end
+
+local function fit_text(ui: any, text: string, max_w: number, size: number, weight: number): string
+    if max_w <= 12 then
+        return ""
+    end
+    if measure_px(ui, text, size, weight) <= max_w or #text <= 4 then
+        return text
+    end
+    local cut = text
+    while #cut > 4 do
+        cut = string.sub(cut, 1, #cut - 1)
+        if measure_px(ui, cut .. "...", size, weight) <= max_w then
+            return cut .. "..."
+        end
+    end
+    return cut .. "..."
+end
+
+-- ============================================================================
+-- 2) Runtime Instance (Phone HUD UI + BrowserMod Lifecycle + Delivery Logic)
 -- ============================================================================
 function App.create(deps: any)
     local CFG = deps.CFG
@@ -134,20 +292,63 @@ function App.create(deps: any)
     local get_job = deps.get_job
 
     local self: any = {
-        mode = "option_b_menu", -- upgraded to "option_a_native_phone" when home tile mounts
-        phone_app_id = nil,
-        phone_icon_key = nil,
+        mode = "option_b_hud", -- upgraded to "option_a_native_phone" when native tile mounts
+        phone_app_id = nil :: number?,
+        phone_icon_key = nil :: string?,
         phone_mount_state = "pending", -- "pending" | "ready" | "fallback"
         phone_mount_timer = 0.0,
         phone_status_logged = false,
         phone_overlay_on = false,
         opened_from_phone = false,
         saw_phone_open = false,
+
+        -- Timers & BrowserMod grace/dismissal state
+        clock = 0.0,
         open_cooldown = 0.0,
-        menu_guard_timer = 0.0,
-        current_screen = nil, -- nil | "home" | "board" | "active" | "stats" | "settings"
-        offers = {},
+        block_until = 0.0,
+        wait_accept_release = false,
+        phone_away = {
+            active = false,
+            step = 1,
+            timer = 0.0,
+        },
+
+        -- Navigation & screen state
+        current_screen = nil :: string?, -- nil | "home" | "board" | "active" | "stats" | "settings"
+        rows = {} :: { UiRow },
+        selected = 1,
+        scroll = 0,
+        snap_refresh_timer = 0.0,
+        offers = {} :: { AppOffer },
+        unloaded = false,
+
+        -- Edge-triggered input states
         prev_pad_combo = false,
+        prev_accept = false,
+        prev_back = false,
+        nav_dir = 0,
+        nav_repeat_timer = 0.0,
+
+        -- Pure-Lua render snapshot read ONLY by `vise.ui.on_hud` (ZERO natives)
+        render_snap = {
+            visible = false,
+            in_hand = false,
+            screen = "",
+            title = "VICE EATS",
+            subtitle = "",
+            online = false,
+            status_text = "",
+            rect_nx = COMPACT_F11_RECT.x,
+            rect_ny = COMPACT_F11_RECT.y,
+            rect_nw = COMPACT_F11_RECT.w,
+            rect_nh = COMPACT_F11_RECT.h,
+            rows = {} :: { any },
+            selected = 1,
+            scroll = 0,
+            footer_hint = "ENTER / A  ·  BKSP / B",
+        },
+        last_rect_diag_key = "",
+        last_overlay_ok = false,
     }
 
     local function get_active_job(): any
@@ -160,6 +361,198 @@ function App.create(deps: any)
             return "IDLE"
         end
         return tostring(j:current_state() or "running")
+    end
+
+    -- ------------------------------------------------------------------------
+    -- Native Phone State Detection (`is_phone_out` + camera detection)
+    -- ------------------------------------------------------------------------
+    local function get_mobile_phone_state(): number?
+        if not vise.native.available() or vise.native.resolve("MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED") == nil then
+            return nil
+        end
+        local ped = Entity.get_player_ped()
+        if ped == nil then
+            return nil
+        end
+        local ok, st = pcall(vise.native.call, "MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED", "h->i32", ped)
+        if ok and type(st) == "number" then
+            return st
+        end
+        return nil
+    end
+
+    local function is_bridge_phone_open(): boolean
+        local g: any = if type(vise) == "table" then (vise :: any).gameui else nil
+        if type(g) == "table" and type(g.phone) == "table" and type(g.phone.is_open) == "function" then
+            local ok_o, is_o = pcall(g.phone.is_open)
+            return ok_o and is_o == true
+        end
+        return false
+    end
+
+    -- Devuelve `(phone_out, in_camera_mode)`
+    local function is_phone_out(): (boolean, boolean)
+        local pstate = get_mobile_phone_state()
+        if pstate == 13 or pstate == 14 then
+            return false, true
+        end
+        if is_bridge_phone_open() then
+            return true, false
+        end
+        if pstate ~= nil and pstate ~= -1 and pstate ~= 5 then
+            return true, false
+        end
+        return false, false
+    end
+
+    local function get_viewport_dims(): (number, number)
+        local ui: any = if type(vise) == "table" then (vise :: any).ui else nil
+        if type(ui) == "table" and type(ui.viewport_size) == "function" then
+            local ok, vw, vh = pcall(ui.viewport_size)
+            if ok and finite(vw) and finite(vh) and vw >= 320 and vh >= 240 then
+                return vw, vh
+            end
+        end
+        return 1920, 1080
+    end
+
+    -- Lee `vise.gameui.phone.screen_rect()` soportando:
+    --   1) 4 números (x, y, w, h) normalizados 0..1 o en píxeles
+    --   2) tabla { x, y, w, h }
+    --   3) tabla { left, top, right, bottom }
+    -- Si `phone_out == true` y `screen_rect()` no está disponible o devuelve el stub por defecto
+    -- de esquina inferior derecha (0.775, 0.445), usa `PHONE_IN_HAND_RECT` centrado sobre el móvil real.
+    local function resolve_phone_rect(phone_out: boolean): (number, number, number, number, boolean)
+        local vw, vh = get_viewport_dims()
+        local g: any = if type(vise) == "table" then (vise :: any).gameui else nil
+        local raw_type = "unavailable"
+        local raw_desc = "nil"
+        local units = "none"
+        local parsed_x: number? = nil
+        local parsed_y: number? = nil
+        local parsed_w: number? = nil
+        local parsed_h: number? = nil
+
+        if type(g) == "table" and type(g.phone) == "table" and type(g.phone.screen_rect) == "function" then
+            local ok, a, b, c, d = pcall(g.phone.screen_rect)
+            raw_type = if ok then type(a) else ("err:" .. tostring(a))
+            if ok and type(a) == "table" then
+                local tbl: any = a
+                local tx: number?, ty: number?, tw: number?, th: number? = nil, nil, nil, nil
+                if finite(tbl.x) and finite(tbl.y) and finite(tbl.w) and finite(tbl.h) then
+                    tx, ty, tw, th = tbl.x, tbl.y, tbl.w, tbl.h
+                elseif finite(tbl.left) and finite(tbl.top) and finite(tbl.right) and finite(tbl.bottom) then
+                    tx, ty = tbl.left, tbl.top
+                    tw, th = tbl.right - tbl.left, tbl.bottom - tbl.top
+                elseif finite(tbl[1]) and finite(tbl[2]) and finite(tbl[3]) and finite(tbl[4]) then
+                    tx, ty, tw, th = tbl[1], tbl[2], tbl[3], tbl[4]
+                end
+                if tx ~= nil and ty ~= nil and tw ~= nil and th ~= nil then
+                    raw_desc = string.format("tbl(%.3f, %.3f, %.3f, %.3f)", tx, ty, tw, th)
+                    parsed_x, parsed_y, parsed_w, parsed_h = tx, ty, tw, th
+                else
+                    raw_desc = "tbl(empty/unknown_keys)"
+                end
+            elseif ok and finite(a) and finite(b) and finite(c) and finite(d) then
+                raw_desc = string.format("%.3f, %.3f, %.3f, %.3f", a, b, c, d)
+                parsed_x, parsed_y, parsed_w, parsed_h = a, b, c, d
+            elseif ok then
+                raw_desc = string.format("%s, %s, %s, %s", tostring(a), tostring(b), tostring(c), tostring(d))
+            end
+        end
+
+        -- Normalizar a 0..1 si viniera en píxeles de pantalla
+        if parsed_x ~= nil and parsed_y ~= nil and parsed_w ~= nil and parsed_h ~= nil then
+            if parsed_w > 1.5 or parsed_h > 1.5 or parsed_x > 1.5 or parsed_y > 1.5 then
+                units = "pixels"
+                parsed_x /= vw
+                parsed_y /= vh
+                parsed_w /= vw
+                parsed_h /= vh
+            else
+                units = "norm_0_1"
+            end
+        end
+
+        local fx: number, fy: number, fw: number, fh: number = COMPACT_F11_RECT.x, COMPACT_F11_RECT.y, COMPACT_F11_RECT.w, COMPACT_F11_RECT.h
+        local src = "compact_f11"
+        local in_hand = phone_out
+
+        if phone_out then
+            -- Detectar el stub sin calibrar de esquina inferior derecha de VISE (0.775, 0.445, 0.175, 0.485)
+            local is_uncalibrated_corner_stub = parsed_x ~= nil and parsed_y ~= nil and parsed_w ~= nil and parsed_h ~= nil
+                and math.abs((parsed_x :: number) - 0.775) < 0.015
+                and math.abs((parsed_y :: number) - 0.445) < 0.015
+                and math.abs((parsed_w :: number) - 0.175) < 0.020
+
+            if parsed_x ~= nil and parsed_y ~= nil and parsed_w ~= nil and parsed_h ~= nil
+                and (parsed_w :: number) > 0.05 and (parsed_h :: number) > 0.05
+                and not is_uncalibrated_corner_stub
+            then
+                -- Margen interior para respetar el bisel metálico y la barra superior del reloj/temperatura
+                local inset_x = (parsed_w :: number) * 0.055
+                local inset_top = (parsed_h :: number) * 0.130
+                local inset_bot = (parsed_h :: number) * 0.055
+                fx = (parsed_x :: number) + inset_x
+                fy = (parsed_y :: number) + inset_top
+                fw = math.max(0.08, (parsed_w :: number) - inset_x * 2.0)
+                fh = math.max(0.12, (parsed_h :: number) - inset_top - inset_bot)
+                src = "screen_rect"
+            else
+                fx, fy, fw, fh = PHONE_IN_HAND_RECT.x, PHONE_IN_HAND_RECT.y, PHONE_IN_HAND_RECT.w, PHONE_IN_HAND_RECT.h
+                src = if is_uncalibrated_corner_stub then "in_hand_override_default_corner" else "in_hand_fallback"
+            end
+        else
+            fx, fy, fw, fh = COMPACT_F11_RECT.x, COMPACT_F11_RECT.y, COMPACT_F11_RECT.w, COMPACT_F11_RECT.h
+            src = "compact_f11"
+        end
+
+        -- Clamp seguro dentro del viewport
+        fx = math.clamp(fx, 0.01, 0.90)
+        fy = math.clamp(fy, 0.01, 0.90)
+        fw = math.clamp(fw, 0.10, 0.98 - fx)
+        fh = math.clamp(fh, 0.18, 0.98 - fy)
+
+        local diag_key = string.format("%s|%s|%s|%s|%s", tostring(phone_out), tostring(is_bridge_phone_open()), raw_type, raw_desc, src)
+        if diag_key ~= self.last_rect_diag_key then
+            self.last_rect_diag_key = diag_key
+            vise.log(string.format(
+                "[food_delivery] Vice Eats screen_rect diag: phone.is_open=%s phone_out=%s | raw=(%s) [%s/%s] | viewport=%dx%d | final_norm=(%.3f, %.3f, %.3f, %.3f) final_px=(%d, %d, %d, %d) src=%s | overlay_set_ok=%s",
+                tostring(is_bridge_phone_open()),
+                tostring(phone_out),
+                raw_desc,
+                raw_type,
+                units,
+                math.floor(vw),
+                math.floor(vh),
+                fx, fy, fw, fh,
+                math.floor(fx * vw + 0.5),
+                math.floor(fy * vh + 0.5),
+                math.floor(fw * vw + 0.5),
+                math.floor(fh * vh + 0.5),
+                src,
+                tostring(self.last_overlay_ok)
+            ))
+        end
+
+        return fx, fy, fw, fh, in_hand
+    end
+
+    local function sync_phone_overlay(active: boolean)
+        if active == self.phone_overlay_on then
+            return
+        end
+        local g: any = if type(vise) == "table" then (vise :: any).gameui else nil
+        local token = self.phone_app_id
+        if token ~= nil and type(g) == "table" and type(g.phone) == "table" and type(g.phone.overlay_set) == "function" then
+            if active then
+                local ok = pcall(g.phone.overlay_set, token, true, APP_TILE_LABEL)
+                self.last_overlay_ok = ok == true
+            else
+                pcall(g.phone.overlay_set, token, false)
+            end
+        end
+        self.phone_overlay_on = active
     end
 
     -- ------------------------------------------------------------------------
@@ -178,10 +571,10 @@ function App.create(deps: any)
         local g: any = if type(vise) == "table" then (vise :: any).gameui else nil
         if type(g) ~= "table" or type(g.phone) ~= "table" or type(g.phone.app_add) ~= "function" then
             self.phone_mount_state = "fallback"
-            self.mode = "option_b_menu"
+            self.mode = "option_b_hud"
             if not self.phone_status_logged then
                 self.phone_status_logged = true
-                vise.log("[food_delivery] Vice Eats: puente móvil nativo no presente -> usando Opción B (GameUI.menu + F11).")
+                vise.log("[food_delivery] Vice Eats: puente móvil nativo no presente -> HUD en pantalla (F11).")
             end
             return
         end
@@ -199,10 +592,10 @@ function App.create(deps: any)
                 self.phone_icon_key = pic
             elseif ok_p and not reason_is_unavailable(why) then
                 self.phone_mount_state = "fallback"
-                self.mode = "option_b_menu"
+                self.mode = "option_b_hud"
                 if not self.phone_status_logged then
                     self.phone_status_logged = true
-                    vise.log("[food_delivery] Vice Eats: picture_rgba rechazado (" .. tostring(why) .. ") -> Opción B activa.")
+                    vise.log("[food_delivery] Vice Eats: picture_rgba rechazado (" .. tostring(why) .. ") -> HUD respaldo (F11).")
                 end
                 return
             else
@@ -222,7 +615,7 @@ function App.create(deps: any)
             if not self.phone_status_logged then
                 self.phone_status_logged = true
                 vise.log(string.format(
-                    "[food_delivery] Vice Eats: Opción A activa — icono nativo registrado en el móvil de GTA VI (app_id=%d, atajo respaldo F11).",
+                    "[food_delivery] Vice Eats: icono nativo registrado en móvil GTA VI (app_id=%d, HUD pantalla móvil + atajo F11).",
                     id
                 ))
             end
@@ -233,26 +626,11 @@ function App.create(deps: any)
         end
 
         self.phone_mount_state = "fallback"
-        self.mode = "option_b_menu"
+        self.mode = "option_b_hud"
         if not self.phone_status_logged then
             self.phone_status_logged = true
-            vise.log("[food_delivery] Vice Eats: app_add rechazado (" .. tostring(why) .. ") -> usando Opción B (GameUI.menu + F11).")
+            vise.log("[food_delivery] Vice Eats: app_add rechazado (" .. tostring(why) .. ") -> HUD respaldo (F11).")
         end
-    end
-
-    local function sync_phone_overlay(active: boolean)
-        if active == self.phone_overlay_on then
-            return
-        end
-        local g: any = if type(vise) == "table" then (vise :: any).gameui else nil
-        if type(g) == "table" and type(g.phone) == "table" and type(g.phone.overlay_set) == "function" then
-            if active then
-                pcall(g.phone.overlay_set, OVERLAY_TOKEN, true, APP_TILE_LABEL)
-            else
-                pcall(g.phone.overlay_set, OVERLAY_TOKEN, false)
-            end
-        end
-        self.phone_overlay_on = active
     end
 
     local function matches_our_tile(val: any): boolean
@@ -273,68 +651,109 @@ function App.create(deps: any)
         return false
     end
 
-    local function is_native_phone_open(): boolean
-        local g: any = if type(vise) == "table" then (vise :: any).gameui else nil
-        if type(g) == "table" and type(g.phone) == "table" and type(g.phone.is_open) == "function" then
-            local ok_o, is_o = pcall(g.phone.is_open)
-            return ok_o and is_o == true
+    -- ------------------------------------------------------------------------
+    -- BrowserMod Input & Control Lock Helpers
+    -- ------------------------------------------------------------------------
+    local function disable_phone_and_gameplay_controls()
+        if not vise.native.available() or vise.native.resolve("PAD::DISABLE_CONTROL_ACTION") == nil then
+            return
+        end
+        for _, h in ipairs(BLOCK_CONTROL_HASHES) do
+            pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, h, false)
+        end
+    end
+
+    local function is_vk_down(vk: number): boolean
+        local inp: any = if type(vise) == "table" then (vise :: any).input else nil
+        if type(inp) ~= "table" or type(inp.is_key_down) ~= "function" then
+            return false
+        end
+        local ok, down = pcall(inp.is_key_down, vk)
+        if ok and down == true then
+            State.last_input_device = "kb"
+            return true
         end
         return false
     end
 
-    -- Abre SIEMPRE el menú principal de Vice Eats directamente en este tick (sin CLEAR_PED_TASKS ni esperas a phone_open==false)
-    function self.open_home_menu()
-        self.open_screen("home")
-    end
-
-    function self.open_app(source: string)
-        if self.current_screen ~= nil or self.open_cooldown > 0.0 then
-            return
-        end
-        self.open_cooldown = OPEN_APP_COOLDOWN_S
-        vise.log(string.format(
-            "[food_delivery] Vice Eats open_app(source=%s, state=%s, phone_app_id=%s, phone_open=%s)",
-            source,
-            get_job_state(),
-            tostring(self.phone_app_id),
-            tostring(is_native_phone_open())
-        ))
-        App.play_phone_sound()
-        self.opened_from_phone = source ~= "hotkey" and source ~= "gamepad"
-        self.saw_phone_open = false
-        sync_phone_overlay(false)
-        self.open_home_menu()
-    end
-
-    local function poll_native_phone_tile(dt: number)
-        if self.menu_guard_timer > 0.0 then
-            self.menu_guard_timer = math.max(0.0, self.menu_guard_timer - dt)
-        end
-        if self.open_cooldown > 0.0 then
-            self.open_cooldown = math.max(0.0, self.open_cooldown - dt)
-        end
-
-        if self.phone_mount_state ~= "ready" or self.phone_app_id == nil then
-            return
-        end
-        local g: any = if type(vise) == "table" then (vise :: any).gameui else nil
-        if type(g) ~= "table" or type(g.phone) ~= "table" or type(g.phone.app_poll) ~= "function" then
-            return
-        end
-
-        -- Disparador único verificado: `vise.gameui.phone.app_poll(app_id)` (sin duplicar con selected_app)
-        local ok_p, opened, err_p = pcall(g.phone.app_poll, self.phone_app_id)
-        if ok_p and opened ~= nil and opened ~= false and opened ~= 0 then
-            vise.log(string.format(
-                "[food_delivery] Vice Eats app_poll(%s) -> type=%s val=%s err=%s",
-                tostring(self.phone_app_id),
-                type(opened),
-                tostring(opened),
-                tostring(err_p)
-            ))
-            if opened == true or matches_our_tile(opened) or (type(opened) == "number" and opened > 0) then
-                self.open_app("phone_app_poll")
+    local function is_pad_down(raw_btn: string, hashes: { number }): boolean
+        local inp: any = if type(vise) == "table" then (vise :: any).input else nil
+        if type(inp) == "table" and type(inp.pad_is_down) == "function" then
+            local ok_r, dr = pcall(inp.pad_is_down, raw_btn)
+            if ok_r and dr == true then
+                State.last_input_device = "pad"
+                return true
             end
+        end
+        if vise.native.available() and vise.native.resolve("PAD::GET_CONTROL_UNBOUND_NORMAL") ~= nil then
+            for _, h in ipairs(hashes) do
+                local ok_u, v = pcall(vise.native.call, "PAD::GET_CONTROL_UNBOUND_NORMAL", "i32,u32->f32", 0, h)
+                if ok_u and type(v) == "number" and v > 0.5 then
+                    State.last_input_device = "pad"
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    local function is_accept_down(): boolean
+        return is_vk_down(VK_RETURN) or is_vk_down(VK_SPACE) or is_pad_down("A", PAD_HASH_ACCEPT)
+    end
+
+    local function is_back_down(): boolean
+        return is_vk_down(VK_BACK) or is_vk_down(VK_RBUTTON) or is_pad_down("B", PAD_HASH_BACK)
+    end
+
+    local function is_up_down(): boolean
+        return is_vk_down(VK_UP) or is_vk_down(VK_W) or is_pad_down("DPAD_UP", PAD_HASH_UP)
+    end
+
+    local function is_down_down(): boolean
+        return is_vk_down(VK_DOWN) or is_vk_down(VK_S) or is_pad_down("DPAD_DOWN", PAD_HASH_DOWN)
+    end
+
+    local function start_phone_away()
+        if not self.opened_from_phone then
+            return
+        end
+        local phone_open = is_phone_out()
+        if not phone_open then
+            return
+        end
+        self.phone_away.active = true
+        self.phone_away.step = 1
+        self.phone_away.timer = 0.0
+    end
+
+    local function tick_phone_away(dt: number)
+        if not self.phone_away.active then
+            return
+        end
+        if self.clock < self.block_until then
+            return
+        end
+        local phone_open = is_phone_out()
+        if not phone_open then
+            self.phone_away.active = false
+            return
+        end
+        if self.phone_away.step > #PHONE_AWAY_ACTIONS then
+            self.phone_away.active = false
+            return
+        end
+
+        local action_hash = PHONE_AWAY_ACTIONS[self.phone_away.step]
+        if vise.native.available() and vise.native.resolve("PAD::SET_CONTROL_VALUE_NEXT_FRAME") ~= nil then
+            for pad_no = 0, 2 do
+                pcall(vise.native.call, "PAD::SET_CONTROL_VALUE_NEXT_FRAME", "i32,u32,f32->b", pad_no, action_hash, 1.0)
+            end
+        end
+
+        self.phone_away.timer += dt
+        if self.phone_away.timer >= PHONE_AWAY_STEP_S then
+            self.phone_away.timer = 0.0
+            self.phone_away.step += 1
         end
     end
 
@@ -347,7 +766,6 @@ function App.create(deps: any)
             px, py = 0.0, 0.0
         end
 
-        -- Ordenar tiendas por distancia 2D y elegir 3 distintas del entorno más cercano
         local ranked: { { pt: any, d: number } } = {}
         for _, pt in ipairs(Data.PICKUP_POINTS) do
             table.insert(ranked, { pt = pt, d = WorldNav.dist2d(px, py, pt.x, pt.y) })
@@ -360,7 +778,6 @@ function App.create(deps: any)
         local chosen_stores: { any } = {}
         local used_ids: { [string]: boolean } = {}
         if pool_n > 0 then
-            -- Siempre incluir la tienda más cercana como oferta #1
             table.insert(chosen_stores, ranked[1])
             used_ids[ranked[1].pt.id] = true
             local tries = 0
@@ -453,24 +870,24 @@ function App.create(deps: any)
     local function format_offer_tags(offer: AppOffer): string
         local tags: { string } = {}
         if offer.is_double then
-            table.insert(tags, "[" .. T("app_tag_double") .. "]")
+            table.insert(tags, T("app_tag_double"))
         end
         if offer.is_vip then
-            table.insert(tags, "[" .. T("hud_badge_vip") .. "]")
+            table.insert(tags, T("hud_badge_vip"))
         end
         local m = offer.mod1 or offer.mod2
         if m == "silent" then
-            table.insert(tags, "[" .. T("hud_badge_silent") .. "]")
+            table.insert(tags, T("hud_badge_silent"))
         elseif m == "urgent" then
-            table.insert(tags, "[" .. T("hud_badge_urgent") .. "]")
+            table.insert(tags, T("hud_badge_urgent"))
         elseif m == "curbside" then
-            table.insert(tags, "[" .. T("hud_badge_curbside") .. "]")
+            table.insert(tags, T("hud_badge_curbside"))
         end
         local env_b = State.world_mod.format_env_badge(T, offer.env_key, offer.env_pct)
         if type(env_b) == "string" and #env_b > 0 then
-            table.insert(tags, "[" .. env_b .. "]")
+            table.insert(tags, env_b)
         end
-        return if #tags > 0 then (" " .. table.concat(tags, " ")) else ""
+        return table.concat(tags, " · ")
     end
 
     -- ------------------------------------------------------------------------
@@ -660,123 +1077,204 @@ function App.create(deps: any)
     end
 
     -- ------------------------------------------------------------------------
-    -- Native UI Layer (`GameUI.menu` — App completa Vice Eats, sin auto-inicio)
-    --   home     -> Resumen (Estado/Modo + Rango/XP/$) + Pedidos / Turno / Perfil / Ajustes / Cancelar
-    --   board    -> 3 ofertas reales cercanas + Actualizar + Volver
-    --   active   -> Parada, destino, integridad, tiempo, modificador + Re-marcar GPS + Volver
-    --   stats    -> Rango y progreso, XP, entregas, perfectas, racha, turno/total + Volver
-    --   settings -> Modo + 5 interruptores en vivo (daño, timer, uniforme, furgoneta, NPC) + Reemplazo + Volver
+    -- Screen Builder & Pure-Lua Render Snapshot (`home`, `board`, `active`, `stats`, `settings`)
     -- ------------------------------------------------------------------------
-    function self.close()
+    local function find_first_selectable(rows: { UiRow }): number
+        for i, r in ipairs(rows) do
+            if r.selectable then
+                return i
+            end
+        end
+        return 1
+    end
+
+    local function sync_render_snap()
+        local snap = self.render_snap
+        if self.current_screen == nil then
+            snap.visible = false
+            snap.rows = {}
+            return
+        end
+
+        local phone_out = is_phone_out()
+        local rx, ry, rw, rh, in_hand = resolve_phone_rect(phone_out or self.opened_from_phone)
+        local st = get_job_state()
+        local is_idle = st == "IDLE"
+        local mode_lbl = T(if CFG.GAMEPLAY_MODE == "chill" then "mode_chill_name" else "mode_realistic_name")
+        local status_str = if is_idle then T("app_status_offline") else T("app_status_online")
+        local is_pad = State.last_input_device == "pad"
+
+        snap.visible = true
+        snap.in_hand = in_hand
+        snap.screen = self.current_screen
+        snap.online = not is_idle
+        snap.status_text = status_str
+        snap.rect_nx, snap.rect_ny, snap.rect_nw, snap.rect_nh = rx, ry, rw, rh
+
+        if self.current_screen == "home" then
+            snap.title = T("app_title")
+            snap.subtitle = string.format("%s · %s", status_str, mode_lbl)
+        elseif self.current_screen == "board" then
+            snap.title = T("app_btn_job_board")
+            snap.subtitle = T("app_title")
+        elseif self.current_screen == "active" then
+            snap.title = T("app_btn_active_order")
+            snap.subtitle = status_str
+        elseif self.current_screen == "stats" then
+            snap.title = T("app_btn_stats")
+            snap.subtitle = L10n.get_rank_name(Prog.get_current_rank())
+        else
+            snap.title = T("app_btn_settings")
+            snap.subtitle = mode_lbl
+        end
+
+        local pure_rows: { any } = {}
+        for _, r in ipairs(self.rows) do
+            table.insert(pure_rows, {
+                kind = r.kind,
+                label = r.label,
+                sub = r.sub,
+                right = r.right,
+                value = r.value,
+                selectable = r.selectable,
+            })
+        end
+        snap.rows = pure_rows
+        snap.selected = self.selected
+        snap.scroll = self.scroll
+        snap.footer_hint = if is_pad then "A Select  ·  B Back" else "ENTER Select  ·  BKSP Back"
+    end
+
+    local function close_internal(dismiss_phone: boolean)
+        local was_from_phone = self.opened_from_phone
+        local was_open = self.current_screen ~= nil
         self.current_screen = nil
-        self.menu_guard_timer = 0.0
+        self.rows = {}
+        self.selected = 1
+        self.scroll = 0
+        self.wait_accept_release = false
+        self.nav_dir = 0
+        self.nav_repeat_timer = 0.0
+        Hud.stats_panel_open = false
+        Hud.stats_close_guard_pad = true
+        sync_phone_overlay(false)
+        sync_render_snap()
+
+        if was_open then
+            self.block_until = math.max(self.block_until, self.clock + (if dismiss_phone then 0.10 else CLOSE_GRACE_SECONDS))
+            if dismiss_phone and was_from_phone then
+                start_phone_away()
+            end
+        end
         self.opened_from_phone = false
         self.saw_phone_open = false
-        Hud.stats_panel_open = false
-        GameUI.close_menu()
-        sync_phone_overlay(false)
     end
 
-    function self.go_back()
-        if self.current_screen ~= nil and self.current_screen ~= "home" then
-            self.open_screen("home")
-        else
-            self.close()
-        end
+    function self.close()
+        close_internal(false)
     end
 
-    function self.open_screen(screen_name: string)
+    function self.build_screen(screen_name: string, keep_selection: boolean?)
         self.current_screen = screen_name
-        self.menu_guard_timer = MENU_INPUT_GUARD_S
         local st = get_job_state()
         local is_idle = st == "IDLE"
         local is_between = st == "go_to_next_pickup"
         local is_delivering = (not is_idle) and (not is_between)
 
-        local rows: { string } = {}
-        local actions: { [number]: () -> () } = {}
-
-        local function add_row(label: string, fn: (() -> ())?)
-            table.insert(rows, label)
-            if fn ~= nil then
-                actions[#rows] = fn
-            end
+        local rows: { UiRow } = {}
+        local function add_info(label: string, sub: string?, right: string?)
+            table.insert(rows, {
+                kind = "info",
+                label = label,
+                sub = sub,
+                right = right,
+                selectable = false,
+            })
+        end
+        local function add_action(label: string, sub: string?, right: string?, fn: () -> (), is_danger: boolean?)
+            table.insert(rows, {
+                kind = if is_danger then "danger" else "action",
+                label = label,
+                sub = sub,
+                right = right,
+                selectable = true,
+                action = fn,
+            })
+        end
+        local function add_toggle(label: string, val: boolean, right_txt: string, fn: () -> ())
+            table.insert(rows, {
+                kind = "toggle",
+                label = label,
+                right = right_txt,
+                value = val,
+                selectable = true,
+                action = fn,
+            })
         end
 
         if screen_name == "home" then
-            local status_str = if is_idle then T("app_status_offline") else T("app_status_online")
-            local mode_lbl = T(if CFG.GAMEPLAY_MODE == "chill" then "mode_chill_name" else "mode_realistic_name")
             local cur_rank = Prog.get_current_rank()
-
-            -- Filas 1 y 2: cabecera / resumen informativo (nunca inician misión al pulsar por inercia)
-            add_row(string.format("%s · %s · %s", T("app_title"), status_str, mode_lbl), function()
-                self.open_screen("stats")
-            end)
-            add_row(
+            add_info(
+                L10n.get_rank_name(cur_rank),
                 T("app_home_summary", L10n.get_rank_name(cur_rank), Prog.progression.reputation, Prog.progression.totalEarnings, Prog.progression.completedDeliveries),
-                function()
-                    self.open_screen("stats")
-                end
+                string.format("%d XP", Prog.progression.reputation)
             )
 
             if is_idle or is_between then
-                add_row(T("app_btn_job_board"), function()
+                add_action(T("app_btn_job_board"), nil, ">", function()
                     self.generate_offers()
-                    self.open_screen("board")
+                    self.build_screen("board", false)
                 end)
                 if is_idle then
-                    add_row(T("app_btn_go_online"), function()
-                        self.close()
+                    add_action(T("app_btn_go_online"), nil, "ON", function()
+                        close_internal(true)
                         self.go_online()
                     end)
                 else
-                    add_row(T("app_btn_go_offline"), function()
-                        self.close()
+                    add_action(T("app_btn_go_offline"), nil, "OFF", function()
+                        close_internal(false)
                         self.go_offline()
                     end)
                 end
             else
-                add_row(T("app_btn_active_order"), function()
-                    self.open_screen("active")
+                add_action(T("app_btn_active_order"), nil, ">", function()
+                    self.build_screen("active", false)
                 end)
             end
 
-            add_row(T("app_btn_stats"), function()
-                self.open_screen("stats")
+            add_action(T("app_btn_stats"), nil, ">", function()
+                self.build_screen("stats", false)
             end)
-            add_row(T("app_btn_settings"), function()
-                self.open_screen("settings")
+            add_action(T("app_btn_settings"), nil, ">", function()
+                self.build_screen("settings", false)
             end)
 
             if is_delivering then
-                add_row(T("app_btn_cancel_order"), function()
-                    self.close()
+                add_action(T("app_btn_cancel_order"), nil, "X", function()
+                    close_internal(false)
                     self.cancel_active_order()
-                end)
+                end, true)
             end
 
         elseif screen_name == "board" then
             local offers = if #self.offers > 0 then self.offers else self.generate_offers()
             for _, offer in ipairs(offers) do
-                local line = string.format(
-                    "%s · %.1f km · ~$%d%s",
-                    offer.store.name,
-                    offer.store_dist_km,
-                    offer.est_pay,
-                    format_offer_tags(offer)
-                )
-                add_row(line, function()
-                    self.close()
+                local tags = format_offer_tags(offer)
+                local sub = if #tags > 0
+                    then string.format("%.1f km · %s", offer.store_dist_km, tags)
+                    else string.format("%.1f km · %.1f km", offer.store_dist_km, offer.route_dist_km)
+                add_action(offer.store.name, sub, string.format("~$%d", offer.est_pay), function()
+                    close_internal(true)
                     self.accept_offer(offer)
                 end)
             end
-            add_row(T("app_btn_refresh_offers"), function()
+            add_action(T("app_btn_refresh_offers"), nil, nil, function()
                 App.play_phone_sound()
                 self.generate_offers()
-                self.open_screen("board")
+                self.build_screen("board", false)
             end)
-            add_row(T("app_btn_back"), function()
-                self.open_screen("home")
+            add_action(T("app_btn_back"), nil, "<", function()
+                self.build_screen("home", false)
             end)
 
         elseif screen_name == "active" then
@@ -786,47 +1284,47 @@ function App.create(deps: any)
             local s_idx = if ri ~= nil then (ri.stop_index or 1) else 1
             local s_tot = if ri ~= nil then (ri.total_stops or 1) else 1
             local dest_name = if State.active_dest_ref ~= nil then State.active_dest_ref.name else "-"
-            add_row(T("app_active_stop", s_idx, s_tot, dest_name), nil)
+            add_info(T("app_active_stop", s_idx, s_tot, dest_name), nil, nil)
 
             if CFG.is_cargo_damage_active() then
                 local pct = math.clamp(math.floor(((if ctx ~= nil then ctx.data.cargo_integrity else Hud.cargo_hud_integrity) or 100.0) + 0.5), 0, 100)
-                add_row(string.format("%s: %d%%", T("hud_cargo"), pct), nil)
+                add_info(T("hud_cargo"), nil, string.format("%d%%", pct))
             end
             if CFG.is_timer_active() then
-                add_row(string.format("%s: %s", T("hud_time"), Hud.format_mmss(Hud.timer_hud_remaining_s or 0)), nil)
+                add_info(T("hud_time"), nil, Hud.format_mmss(Hud.timer_hud_remaining_s or 0))
             end
             local mod_name = if ri ~= nil and ri.modifier ~= nil then tostring(ri.modifier) else "none"
             if mod_name == "silent" then
-                add_row(T("toast_mod_silent_title"), nil)
+                add_info(T("toast_mod_silent_title"), nil, nil)
             elseif mod_name == "urgent" then
-                add_row(T("toast_mod_urgent_title"), nil)
+                add_info(T("toast_mod_urgent_title"), nil, nil)
             elseif mod_name == "curbside" then
-                add_row(T("toast_mod_curbside_title"), nil)
+                add_info(T("toast_mod_curbside_title"), nil, nil)
             end
 
-            add_row(T("app_btn_remark_gps"), function()
-                self.close()
+            add_action(T("app_btn_remark_gps"), nil, "GPS", function()
+                close_internal(true)
                 self.remark_gps()
             end)
-            add_row(T("app_btn_back"), function()
-                self.open_screen("home")
+            add_action(T("app_btn_back"), nil, "<", function()
+                self.build_screen("home", false)
             end)
 
         elseif screen_name == "stats" then
             local cur_rank = Prog.get_current_rank()
-            local next_rank = Prog.get_next_rank(cur_rank)
+            local next_rank = if cur_rank ~= nil then Prog.get_next_rank(cur_rank) else nil
             local next_str = if next_rank ~= nil
                 then T("stats_next_rank", L10n.get_rank_name(next_rank), Prog.progression.completedDeliveries, next_rank.minDeliveries)
                 else T("stats_max_rank")
-            add_row(string.format("%s: %s · %s", T("stats_rank"), L10n.get_rank_name(cur_rank), next_str), nil)
+            add_info(T("stats_rank"), next_str, L10n.get_rank_name(cur_rank))
             local perks = State.world_mod.get_rank_perks(cur_rank.id)
-            add_row(T(perks.perk_key), nil)
-            add_row(string.format("%s: %d XP", T("stats_xp"), Prog.progression.reputation), nil)
-            add_row(T("app_stats_deliveries_row", Prog.progression.completedDeliveries, Prog.progression.perfectDeliveries), nil)
-            add_row(string.format("%s: %d / %d", T("stats_streak"), Prog.progression.streak, Prog.progression.bestStreak), nil)
-            add_row(T("app_stats_earnings_row", State.shift_earnings, Prog.progression.totalEarnings), nil)
-            add_row(T("app_btn_back"), function()
-                self.open_screen("home")
+            add_info(T(perks.perk_key), nil, nil)
+            add_info(T("stats_xp"), nil, string.format("%d XP", Prog.progression.reputation))
+            add_info(T("app_stats_deliveries_row", Prog.progression.completedDeliveries, Prog.progression.perfectDeliveries), nil, nil)
+            add_info(T("stats_streak"), nil, string.format("%d / %d", Prog.progression.streak, Prog.progression.bestStreak))
+            add_info(T("app_stats_earnings_row", State.shift_earnings, Prog.progression.totalEarnings), nil, nil)
+            add_action(T("app_btn_back"), nil, "<", function()
+                self.build_screen("home", false)
             end)
 
         else -- "settings"
@@ -834,88 +1332,194 @@ function App.create(deps: any)
                 return T(if v then "app_yes" else "app_no")
             end
             local mode_lbl = T(if CFG.GAMEPLAY_MODE == "chill" then "mode_chill_name" else "mode_realistic_name")
-            add_row(T("app_mode_row", mode_lbl), function()
+            add_action(T("app_mode_row", mode_lbl), nil, mode_lbl, function()
                 self.toggle_gameplay_mode()
-                self.open_screen("settings")
+                self.build_screen("settings", true)
             end)
-            add_row(T("app_set_cargo_dmg", yn(CFG.is_cargo_damage_active())), function()
+            add_toggle(T("app_set_cargo_dmg", yn(CFG.is_cargo_damage_active())), CFG.is_cargo_damage_active(), yn(CFG.is_cargo_damage_active()), function()
                 self.toggle_cfg_bool("ENABLE_CARGO_DAMAGE")
-                self.open_screen("settings")
+                self.build_screen("settings", true)
             end)
-            add_row(T("app_set_timer", yn(CFG.is_timer_active())), function()
+            add_toggle(T("app_set_timer", yn(CFG.is_timer_active())), CFG.is_timer_active(), yn(CFG.is_timer_active()), function()
                 self.toggle_cfg_bool("ENABLE_DELIVERY_TIMER")
-                self.open_screen("settings")
+                self.build_screen("settings", true)
             end)
-            add_row(T("app_set_uniform", yn(CFG.ENABLE_WORK_UNIFORM == true)), function()
+            add_toggle(T("app_set_uniform", yn(CFG.ENABLE_WORK_UNIFORM == true)), CFG.ENABLE_WORK_UNIFORM == true, yn(CFG.ENABLE_WORK_UNIFORM == true), function()
                 self.toggle_cfg_bool("ENABLE_WORK_UNIFORM")
-                self.open_screen("settings")
+                self.build_screen("settings", true)
             end)
-            add_row(T("app_set_work_veh", yn(CFG.ENABLE_WORK_VEHICLE == true)), function()
+            add_toggle(T("app_set_work_veh", yn(CFG.ENABLE_WORK_VEHICLE == true)), CFG.ENABLE_WORK_VEHICLE == true, yn(CFG.ENABLE_WORK_VEHICLE == true), function()
                 self.toggle_cfg_bool("ENABLE_WORK_VEHICLE")
-                self.open_screen("settings")
+                self.build_screen("settings", true)
             end)
-            add_row(T("app_set_customer_npc", yn(CFG.ENABLE_CUSTOMER_NPC == true)), function()
+            add_toggle(T("app_set_customer_npc", yn(CFG.ENABLE_CUSTOMER_NPC == true)), CFG.ENABLE_CUSTOMER_NPC == true, yn(CFG.ENABLE_CUSTOMER_NPC == true), function()
                 self.toggle_cfg_bool("ENABLE_CUSTOMER_NPC")
-                self.open_screen("settings")
+                self.build_screen("settings", true)
             end)
             local ped = Entity.get_player_ped()
             if CFG.ENABLE_WORK_VEHICLE and ped ~= nil and not Entity.is_player_in_any_vehicle(ped) then
-                add_row(T("app_btn_replace_van"), function()
-                    self.close()
+                add_action(T("app_btn_replace_van"), nil, "VAN", function()
+                    close_internal(true)
                     self.request_van_replacement()
                 end)
             end
-            add_row(T("app_btn_back"), function()
-                self.open_screen("home")
+            add_action(T("app_btn_back"), nil, "<", function()
+                self.build_screen("home", false)
             end)
         end
 
-        GameUI.close_menu()
-        local ok, menu_err = GameUI.menu(rows, {
-            on_select = function(row_idx: number)
-                -- Guard de 0.25 s para que el toque que abrió el icono en el móvil jamás active una fila por inercia
-                if self.menu_guard_timer > 0.0 then
-                    self.open_screen(screen_name)
-                    return
-                end
-                local fn = actions[row_idx]
-                if fn ~= nil then
-                    fn()
-                elseif screen_name ~= "home" then
-                    self.open_screen("home")
-                else
-                    self.open_screen("home")
-                end
-            end,
-            on_cancel = function()
-                Hud.stats_close_guard_pad = true
-                if screen_name ~= "home" then
-                    self.open_screen("home")
-                else
-                    self.close()
-                end
-            end,
-        })
-        Hud.stats_panel_open = ok == true
-        vise.log(string.format(
-            "[food_delivery] Vice Eats GameUI.menu screen=%s ok=%s rows=%d phone_open=%s err=%s",
-            screen_name,
-            tostring(ok),
-            #rows,
-            tostring(is_native_phone_open()),
-            tostring(menu_err)
-        ))
-        if not ok then
-            self.current_screen = nil
-            sync_phone_overlay(false)
+        self.rows = rows
+        if keep_selection and self.selected >= 1 and self.selected <= #rows and rows[self.selected].selectable then
+            -- mantener selección actual
+        else
+            self.selected = find_first_selectable(rows)
+            self.scroll = 0
+        end
+        Hud.stats_panel_open = true
+        sync_render_snap()
+    end
+
+    function self.go_back()
+        if self.current_screen ~= nil and self.current_screen ~= "home" then
+            App.play_phone_sound()
+            self.build_screen("home", false)
+        else
+            self.close()
         end
     end
 
+    function self.open_app(source: string)
+        if self.current_screen ~= nil or self.open_cooldown > 0.0 then
+            return
+        end
+        if Hud.warehouses ~= nil and Hud.warehouses.is_open() then
+            Hud.warehouses.close()
+        end
+        self.open_cooldown = OPEN_APP_COOLDOWN_S
+        self.phone_away.active = false
+        local phone_open = is_phone_out()
+        self.opened_from_phone = (source ~= "hotkey" and source ~= "gamepad") or phone_open
+        self.saw_phone_open = phone_open
+        self.wait_accept_release = true
+        self.prev_accept = true
+        self.prev_back = is_back_down()
+        self.nav_dir = 0
+        self.nav_repeat_timer = 0.0
+        self.last_rect_diag_key = ""
+
+        if self.opened_from_phone then
+            sync_phone_overlay(true)
+        else
+            sync_phone_overlay(false)
+        end
+        App.play_phone_sound()
+        self.build_screen("home", false)
+        vise.log(string.format(
+            "[food_delivery] Vice Eats HUD abierto (source=%s, from_phone=%s, phone_open=%s, state=%s)",
+            source,
+            tostring(self.opened_from_phone),
+            tostring(phone_open),
+            get_job_state()
+        ))
+    end
+
     function self.toggle(source: string?)
-        if Hud.stats_panel_open or GameUI.is_menu_open() then
+        if self.current_screen ~= nil then
             self.close()
         else
             self.open_app(source or "hotkey")
+        end
+    end
+
+    local function move_selection(delta: number)
+        local n = #self.rows
+        if n == 0 then
+            return
+        end
+        local idx = self.selected
+        for _ = 1, n do
+            idx = ((idx - 1 + delta) % n) + 1
+            if self.rows[idx] ~= nil and self.rows[idx].selectable then
+                self.selected = idx
+                App.play_phone_sound()
+                sync_render_snap()
+                return
+            end
+        end
+    end
+
+    local function poll_app_input(dt: number)
+        -- Guard de liberación de Enter/Space/A al abrir: jamás activar fila por inercia del toque al icono
+        local acc_down = is_accept_down()
+        local back_down = is_back_down()
+        if self.wait_accept_release then
+            if not acc_down then
+                self.wait_accept_release = false
+                self.prev_accept = false
+            else
+                self.prev_accept = true
+            end
+            self.prev_back = back_down
+            return
+        end
+
+        -- Navegación vertical (UP/DOWN/W/S/DPAD con auto-repetición suave)
+        local up_now = is_up_down()
+        local down_now = is_down_down()
+        local dir = if up_now and not down_now then -1 elseif down_now and not up_now then 1 else 0
+        if dir ~= 0 then
+            if dir ~= self.nav_dir then
+                self.nav_dir = dir
+                self.nav_repeat_timer = 0.28
+                move_selection(dir)
+            else
+                self.nav_repeat_timer -= dt
+                if self.nav_repeat_timer <= 0.0 then
+                    self.nav_repeat_timer = 0.09
+                    move_selection(dir)
+                end
+            end
+        else
+            self.nav_dir = 0
+            self.nav_repeat_timer = 0.0
+        end
+
+        -- Aceptar (Enter / Space / A)
+        local acc_just = acc_down and not self.prev_accept
+        self.prev_accept = acc_down
+        if acc_just then
+            local row = self.rows[self.selected]
+            if row ~= nil and row.selectable and row.action ~= nil then
+                row.action()
+                return
+            end
+        end
+
+        -- Volver / Cerrar (Backspace / RMB / B)
+        local back_just = back_down and not self.prev_back
+        self.prev_back = back_down
+        if back_just then
+            Hud.stats_close_guard_pad = true
+            self.go_back()
+        end
+    end
+
+    local function poll_native_phone_tile(dt: number)
+        if self.open_cooldown > 0.0 then
+            self.open_cooldown = math.max(0.0, self.open_cooldown - dt)
+        end
+        if self.phone_mount_state ~= "ready" or self.phone_app_id == nil then
+            return
+        end
+        local g: any = if type(vise) == "table" then (vise :: any).gameui else nil
+        if type(g) ~= "table" or type(g.phone) ~= "table" or type(g.phone.app_poll) ~= "function" then
+            return
+        end
+        local ok_p, opened = pcall(g.phone.app_poll, self.phone_app_id)
+        if ok_p and opened ~= nil and opened ~= false and opened ~= 0 then
+            if opened == true or matches_our_tile(opened) or (type(opened) == "number" and opened > 0) then
+                self.open_app("phone_app_poll")
+            end
         end
     end
 
@@ -941,17 +1545,281 @@ function App.create(deps: any)
         return false
     end
 
+    -- ------------------------------------------------------------------------
+    -- Pure-Lua Phone Screen Renderer (`vise.ui.on_hud` — ZERO natives)
+    -- ------------------------------------------------------------------------
+    local function render_phone_hud()
+        if self.unloaded then
+            return
+        end
+        local snap = self.render_snap
+        if not snap.visible then
+            return
+        end
+        local ui: any = if type(vise) == "table" then (vise :: any).ui else nil
+        if type(ui) ~= "table" or type(ui.draw_rect) ~= "function" then
+            return
+        end
+
+        local vw, vh = 1920, 1080
+        if type(ui.viewport_size) == "function" then
+            local ok_vp, rw, rh = pcall(ui.viewport_size)
+            if ok_vp and finite(rw) and finite(rh) and rw >= 320 and rh >= 240 then
+                vw, vh = rw, rh
+            end
+        end
+
+        local x = math.floor(snap.rect_nx * vw + 0.5)
+        local y = math.floor(snap.rect_ny * vh + 0.5)
+        local w = math.max(200, math.floor(snap.rect_nw * vw + 0.5))
+        local h = math.max(280, math.floor(snap.rect_nh * vh + 0.5))
+        local sc = math.clamp(h / 540.0, 0.72, 1.55)
+        local corner_r = math.floor((if snap.in_hand then 18 else 14) * sc)
+        local inner_pad = math.floor(8 * sc)
+
+        local has_clip = type(ui.push_clip_rect) == "function" and type(ui.pop_clip_rect) == "function"
+        if has_clip then
+            ui.push_clip_rect(x, y, w, h)
+        end
+
+        -- 1) Fondo redondeado del cristal interior (ningún rectángulo de esquina viva toca los bordes externos)
+        ui.draw_rect(x, y, w, h, 0.04, 0.07, 0.08, 0.96, corner_r)
+        -- Viñeta / marco interior sutil simulando cristal integrado
+        if type(ui.draw_rect_outline) == "function" then
+            ui.draw_rect_outline(x + 1, y + 1, w - 2, h - 2, 0.02, 0.03, 0.04, 0.85, corner_r, 3.0)
+            ui.draw_rect_outline(x + 2, y + 2, w - 4, h - 4, 0.16, 0.68, 0.44, 0.52, math.max(4, corner_r - 2), 1.2)
+        end
+
+        local cur_y = y + inner_pad
+
+        -- 2) Barra compacta de estado SOLO en modo F11 (en mano el móvil nativo ya muestra reloj y temperatura arriba)
+        if not snap.in_hand then
+            local status_h = math.floor(20 * sc)
+            local st_sz = math.floor(11 * sc)
+            paint_text(ui, x + math.floor(12 * sc), cur_y + math.floor(3 * sc), "VICE EATS", st_sz, 0.56, 0.74, 0.64, 0.92, 700)
+            local sig_txt = "5G"
+            local sig_w = measure_px(ui, sig_txt, st_sz, 700)
+            paint_text(ui, x + w - math.floor(12 * sc) - sig_w, cur_y + math.floor(3 * sc), sig_txt, st_sz, 0.18, 0.84, 0.50, 0.95, 700)
+            local dot_sz = math.max(5, math.floor(6 * sc))
+            local dot_y = cur_y + math.floor((status_h - dot_sz) * 0.5)
+            if snap.online then
+                ui.draw_rect(x + w - math.floor(19 * sc) - sig_w - dot_sz, dot_y, dot_sz, dot_sz, 0.18, 0.90, 0.50, 1.0, dot_sz * 0.5)
+            else
+                ui.draw_rect(x + w - math.floor(19 * sc) - sig_w - dot_sz, dot_y, dot_sz, dot_sz, 0.55, 0.60, 0.64, 0.80, dot_sz * 0.5)
+            end
+            cur_y += status_h + math.floor(4 * sc)
+        end
+
+        -- 3) Cabecera redondeada esmeralda/dorado dentro del cristal (respeta esquinas curvas)
+        local hdr_x = x + inner_pad
+        local hdr_w = w - inner_pad * 2
+        local hdr_y = cur_y
+        local hdr_h = math.floor(52 * sc)
+        local hdr_r = math.floor(10 * sc)
+        ui.draw_rect(hdr_x, hdr_y, hdr_w, hdr_h, 0.06, 0.34, 0.21, 0.96, hdr_r)
+        ui.draw_rect(hdr_x + math.floor(10 * sc), hdr_y + hdr_h - 3, hdr_w - math.floor(20 * sc), 2, 0.98, 0.78, 0.18, 0.95, 1)
+
+        local title_sz = math.floor(17 * sc)
+        local sub_sz = math.floor(11 * sc)
+        local pad = math.floor(12 * sc)
+        -- Indicador online en esquina derecha de la cabecera en modo en mano
+        if snap.in_hand then
+            local dot_sz = math.max(6, math.floor(7 * sc))
+            if snap.online then
+                ui.draw_rect(hdr_x + hdr_w - pad - dot_sz, hdr_y + math.floor(12 * sc), dot_sz, dot_sz, 0.20, 0.92, 0.52, 1.0, dot_sz * 0.5)
+            else
+                ui.draw_rect(hdr_x + hdr_w - pad - dot_sz, hdr_y + math.floor(12 * sc), dot_sz, dot_sz, 0.62, 0.68, 0.70, 0.85, dot_sz * 0.5)
+            end
+        end
+        paint_text(ui, hdr_x + pad, hdr_y + math.floor(8 * sc), fit_text(ui, tostring(snap.title or ""), hdr_w - pad * 2 - math.floor(14 * sc), title_sz, 700), title_sz, 0.97, 0.99, 0.98, 1.0, 700)
+        paint_text(ui, hdr_x + pad, hdr_y + math.floor(29 * sc), fit_text(ui, tostring(snap.subtitle or ""), hdr_w - pad * 2, sub_sz, 600), sub_sz, 0.98, 0.84, 0.38, 0.95, 600)
+
+        -- 4) Lista desplazable recortada dentro del área útil del cristal
+        local footer_h = math.floor(26 * sc)
+        local footer_y = y + h - footer_h - math.floor(4 * sc)
+        local body_y = hdr_y + hdr_h + math.floor(8 * sc)
+        local body_h = math.max(32, footer_y - body_y - math.floor(6 * sc))
+
+        local rows = snap.rows
+        local n_rows = #rows
+        local row_h = math.floor(42 * sc)
+        local row_gap = math.floor(6 * sc)
+        local step = row_h + row_gap
+        local vis_rows = math.max(1, math.floor((body_h + row_gap) / step))
+
+        local scroll = snap.scroll or 0
+        if snap.selected <= scroll then
+            scroll = math.max(0, snap.selected - 1)
+        elseif snap.selected > scroll + vis_rows then
+            scroll = snap.selected - vis_rows
+        end
+        scroll = math.clamp(scroll, 0, math.max(0, n_rows - vis_rows))
+        snap.scroll = scroll
+        self.scroll = scroll
+
+        if has_clip then
+            ui.push_clip_rect(x + 4, body_y, math.max(1, w - 8), body_h)
+        end
+
+        local row_w = w - math.floor(20 * sc)
+        local row_x = x + math.floor(10 * sc)
+        local lbl_sz = math.floor(13 * sc)
+        local sub_r_sz = math.floor(10.5 * sc)
+        local right_sz = math.floor(12 * sc)
+
+        local first_i = scroll + 1
+        local last_i = math.min(n_rows, scroll + vis_rows)
+        local draw_y = body_y
+        for i = first_i, last_i do
+            local r = rows[i]
+            if r ~= nil then
+                local is_sel = (i == snap.selected) and r.selectable == true
+                local has_sub = type(r.sub) == "string" and #r.sub > 0
+
+                if r.kind == "info" then
+                    ui.draw_rect(row_x, draw_y, row_w, row_h, 0.06, 0.13, 0.10, 0.78, math.floor(6 * sc))
+                    if type(ui.draw_rect_outline) == "function" then
+                        ui.draw_rect_outline(row_x, draw_y, row_w, row_h, 0.16, 0.52, 0.34, 0.35, math.floor(6 * sc), 1.0)
+                    end
+                elseif is_sel then
+                    if r.kind == "danger" then
+                        ui.draw_rect(row_x, draw_y, row_w, row_h, 0.52, 0.14, 0.16, 0.96, math.floor(7 * sc))
+                        ui.draw_rect(row_x, draw_y + 4, 3, row_h - 8, 1.0, 0.44, 0.44, 1.0, 1.5)
+                    else
+                        ui.draw_rect(row_x, draw_y, row_w, row_h, 0.10, 0.44, 0.28, 0.96, math.floor(7 * sc))
+                        ui.draw_rect(row_x, draw_y + 4, 3, row_h - 8, 0.98, 0.80, 0.22, 1.0, 1.5)
+                    end
+                else
+                    ui.draw_rect(row_x, draw_y, row_w, row_h, 0.08, 0.11, 0.13, 0.88, math.floor(7 * sc))
+                end
+
+                -- Right value / pill
+                local right_w = 0
+                if type(r.right) == "string" and #r.right > 0 then
+                    local rtxt = tostring(r.right)
+                    local tw = measure_px(ui, rtxt, right_sz, 700)
+                    right_w = tw + math.floor(14 * sc)
+                    local rr, rg, rb = 0.78, 0.86, 0.82
+                    if r.kind == "toggle" then
+                        if r.value == true then
+                            rr, rg, rb = 0.24, 0.92, 0.56
+                        else
+                            rr, rg, rb = 0.62, 0.66, 0.70
+                        end
+                    elseif r.kind == "danger" then
+                        rr, rg, rb = 1.0, 0.52, 0.52
+                    elseif is_sel or string.sub(rtxt, 1, 2) == "~$" then
+                        rr, rg, rb = 0.98, 0.84, 0.34
+                    end
+                    paint_text(ui, row_x + row_w - math.floor(10 * sc) - tw, draw_y + math.floor((row_h - right_sz) * 0.46), rtxt, right_sz, rr, rg, rb, 0.98, 700)
+                end
+
+                -- Left label (+ optional subtitle)
+                local tx = row_x + math.floor(11 * sc)
+                local max_lw = row_w - math.floor(18 * sc) - right_w
+                local lr, lg, lb = 0.94, 0.97, 0.96
+                if r.kind == "info" then
+                    lr, lg, lb = 0.84, 0.92, 0.88
+                elseif r.kind == "danger" and not is_sel then
+                    lr, lg, lb = 0.96, 0.54, 0.54
+                end
+
+                if has_sub then
+                    paint_text(ui, tx, draw_y + math.floor(6 * sc), fit_text(ui, tostring(r.label or ""), max_lw, lbl_sz, 600), lbl_sz, lr, lg, lb, 0.98, 600)
+                    paint_text(ui, tx, draw_y + math.floor(23 * sc), fit_text(ui, tostring(r.sub or ""), max_lw, sub_r_sz, 500), sub_r_sz, 0.70, 0.80, 0.76, 0.90, 500)
+                else
+                    paint_text(ui, tx, draw_y + math.floor((row_h - lbl_sz) * 0.46), fit_text(ui, tostring(r.label or ""), max_lw, lbl_sz, 600), lbl_sz, lr, lg, lb, 0.98, 600)
+                end
+            end
+            draw_y += step
+        end
+
+        if has_clip then
+            ui.pop_clip_rect()
+        end
+
+        -- Thin scrollbar when rows overflow
+        if n_rows > vis_rows then
+            local sb_x = x + w - math.floor(5 * sc)
+            local sb_w = math.max(2, math.floor(3 * sc))
+            ui.draw_rect(sb_x, body_y, sb_w, body_h, 1.0, 1.0, 1.0, 0.14, 1)
+            local thumb_h = math.max(math.floor(18 * sc), math.floor(body_h * (vis_rows / n_rows)))
+            local frac = scroll / math.max(1, n_rows - vis_rows)
+            ui.draw_rect(sb_x, body_y + math.floor((body_h - thumb_h) * frac), sb_w, thumb_h, 0.98, 0.80, 0.24, 0.88, 1)
+        end
+
+        -- 5) Pie redondeado interior (sin tapar las esquinas curvas inferiores del cristal)
+        local ft_x = x + inner_pad
+        local ft_w = w - inner_pad * 2
+        ui.draw_rect(ft_x, footer_y, ft_w, footer_h - math.floor(4 * sc), 0.02, 0.05, 0.06, 0.92, math.floor(8 * sc))
+        local ft_sz = math.floor(10.5 * sc)
+        local ft = tostring(snap.footer_hint or "")
+        local ftw = measure_px(ui, ft, ft_sz, 600)
+        paint_text(ui, ft_x + (ft_w - ftw) * 0.5, footer_y + math.floor(4 * sc), ft, ft_sz, 0.68, 0.78, 0.74, 0.92, 600)
+
+        if has_clip then
+            ui.pop_clip_rect()
+        end
+    end
+
+    if type(vise) == "table" and type((vise :: any).ui) == "table" and type((vise :: any).ui.on_hud) == "function" then
+        pcall((vise :: any).ui.on_hud, render_phone_hud)
+    end
+
+    -- ------------------------------------------------------------------------
+    -- Tick & Unload
+    -- ------------------------------------------------------------------------
     function self.tick(dt: number)
+        self.clock += dt
         try_mount_native_phone_tile(dt)
         poll_native_phone_tile(dt)
-        if not Hud.stats_panel_open and self.current_screen ~= nil and not GameUI.is_menu_open() then
-            self.current_screen = nil
-            sync_phone_overlay(false)
+        tick_phone_away(dt)
+
+        if self.current_screen ~= nil then
+            -- Mantener `Hud.stats_panel_open` sincronizado antes de que `food_delivery.luau` evalúe Esc/cancelación
+            Hud.stats_panel_open = true
+
+            -- Detectar si el jugador guardó el móvil o abrió la cámara (estados 13/14)
+            local phone_open, in_camera = is_phone_out()
+            if in_camera then
+                close_internal(false)
+                return
+            end
+            if self.opened_from_phone then
+                if phone_open then
+                    self.saw_phone_open = true
+                elseif self.saw_phone_open then
+                    close_internal(false)
+                    return
+                end
+            end
+
+            disable_phone_and_gameplay_controls()
+            poll_app_input(dt)
+
+            if self.current_screen ~= nil then
+                self.snap_refresh_timer += dt
+                if self.snap_refresh_timer >= 0.30 then
+                    self.snap_refresh_timer = 0.0
+                    self.build_screen(self.current_screen, true)
+                end
+            end
+        else
+            Hud.stats_panel_open = false
+            -- Ventana de gracia tras cerrar: bloquear controles 0.30 s (extendida mientras Back/B/RMB sigan pulsados)
+            if self.clock < self.block_until then
+                if is_back_down() then
+                    self.block_until = math.max(self.block_until, self.clock + 0.12)
+                end
+                disable_phone_and_gameplay_controls()
+            end
         end
     end
 
     function self.unload()
-        self.close()
+        self.unloaded = true
+        self.phone_away.active = false
+        close_internal(false)
         sync_phone_overlay(false)
         if self.phone_app_id ~= nil then
             local id = self.phone_app_id

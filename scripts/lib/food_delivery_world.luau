@@ -1403,6 +1403,189 @@ function M.delete_or_release_vehicle(veh: any, force_release_only: boolean)
     end
 end
 
+-- Calcula (px, py, pz, rx, ry, rz, dbg_info) en espacio local del vehículo (bone_idx = 0)
+-- adaptando el hueco del maletero por clase (`VEHICLE::GET_VEHICLE_CLASS`) y dimensiones reales
+-- (`ENTITY::GET_ENTITY_MODEL` + `MISC::GET_MODEL_DIMENSIONS`), evitando atravesar lunetas o flotar.
+function M.get_trunk_stow_offset(
+    veh: string,
+    item: any,
+    slot_offset_x: number?,
+    is_compact: boolean
+): (number, number, number, number, number, number, any)
+    local base_pos = if item ~= nil and type(item.trunk_pos) == "table" then item.trunk_pos else { 0.0, -1.65, 0.16 }
+    local base_rot = if item ~= nil and type(item.trunk_rot) == "table" then item.trunk_rot else { 0.0, 0.0, 0.0 }
+    local bx = base_pos[1] or 0.0
+    local by = base_pos[2] or -1.65
+    local bz = base_pos[3] or 0.16
+    local rx = base_rot[1] or 0.0
+    local ry = base_rot[2] or 0.0
+    local rz = base_rot[3] or 0.0
+    local off_x = slot_offset_x or 0.0
+
+    local model_hex = "0x0"
+    local vclass = -1
+    local has_dims = false
+    local min_x, min_y, min_z = 0.0, 0.0, 0.0
+    local max_x, max_y, max_z = 0.0, 0.0, 0.0
+    local boot_y_local: number? = nil
+
+    if vise.native.available() and is_valid_ent(veh) then
+        local ok_cls, vc = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_CLASS", "h->i32", veh)
+        if ok_cls and type(vc) == "number" then
+            vclass = vc
+        end
+        local ok_m, mh = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
+        if ok_m and type(mh) == "string" and #mh > 2 then
+            model_hex = mh
+            if vise.native.resolve("MISC::GET_MODEL_DIMENSIONS") ~= nil then
+                local min_b = buffer.create(16)
+                local max_b = buffer.create(16)
+                local ok_d = pcall(vise.native.call, "MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", mh, min_b, max_b)
+                if ok_d then
+                    local dx0 = buffer.readf32(min_b, 0)
+                    local dy0 = buffer.readf32(min_b, 4)
+                    local dz0 = buffer.readf32(min_b, 8)
+                    local dx1 = buffer.readf32(max_b, 0)
+                    local dy1 = buffer.readf32(max_b, 4)
+                    local dz1 = buffer.readf32(max_b, 8)
+                    local fin = dx0 == dx0 and dy0 == dy0 and dz0 == dz0 and dx1 == dx1 and dy1 == dy1 and dz1 == dz1
+                    if fin and dy0 <= -1.20 and dy0 >= -6.50 and dy1 >= 1.00 and (dz1 - dz0) >= 0.65 and (dz1 - dz0) <= 4.50 then
+                        has_dims = true
+                        min_x, min_y, min_z = dx0, dy0, dz0
+                        max_x, max_y, max_z = dx1, dy1, dz1
+                    end
+                end
+            end
+        end
+        -- Referencia opcional del hueso `boot` / `trunk` en espacio local del vehículo
+        if not is_compact and vise.native.resolve("ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME") ~= nil
+            and vise.native.resolve("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE") ~= nil
+            and vise.native.resolve("ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS") ~= nil
+        then
+            local bidx = -1
+            for _, bname in ipairs({ "boot", "trunk" }) do
+                local ok_bi, idx = pcall(vise.native.call, "ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,u32->i32", veh, vise.joaat(bname))
+                if ok_bi and type(idx) == "number" and idx >= 0 then
+                    bidx = idx
+                    break
+                end
+            end
+            if bidx >= 0 then
+                local ok_wp, wx, wy, wz = pcall(vise.native.call, "ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", veh, bidx)
+                if ok_wp and type(wx) == "number" and type(wy) == "number" and type(wz) == "number" and (wx ~= 0.0 or wy ~= 0.0 or wz ~= 0.0) then
+                    local ok_lo, _lx, ly, _lz = pcall(vise.native.call, "ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS", "h,v3->v3", veh, wx, wy, wz)
+                    if ok_lo and type(ly) == "number" and ly == ly and ly <= -1.10 and ly >= -3.40 then
+                        boot_y_local = ly
+                    end
+                end
+            end
+        end
+    end
+
+    local item_model = tostring(if item ~= nil then item.model else "")
+    local is_bag = string.find(item_model, "food_bag", 1, true) ~= nil
+    local is_crate = string.find(item_model, "crate", 1, true) ~= nil
+
+    local px, py, pz = bx + off_x, by, bz
+    local profile = "default"
+
+    if is_compact then
+        -- 1) Motos / bicicletas / quads
+        profile = "compact"
+        px = off_x * 0.45
+        py = -0.55
+        pz = 0.35
+    elseif vclass == 0 or vclass == 1 or vclass == 3 or vclass == 4 or vclass == 5 or vclass == 6 or vclass == 7 then
+        -- 2) Sedanes, compactos, coupés, muscle, deportivos y superdeportivos
+        profile = "sedan_coupe"
+        local max_lat = if has_dims then math.clamp(max_x * 0.38, 0.24, 0.44) else 0.36
+        px = math.clamp((bx * 0.65) + (off_x * 0.70), -max_lat, max_lat)
+
+        if has_dims then
+            -- Centro interior del hueco del maletero (~62 cm por delante del paragolpes trasero)
+            py = math.clamp(min_y + 0.62, -2.18, -1.74)
+            local floor_z = min_z + (max_z - min_z) * 0.36
+            local prop_adj = if is_bag then 0.03 elseif is_crate then -0.04 else -0.02
+            pz = math.clamp(floor_z + prop_adj, -0.08, 0.06)
+        else
+            py = if vclass == 0 then -1.78 else -1.94
+            pz = if is_bag then 0.04 elseif is_crate then -0.05 else -0.02
+        end
+        if boot_y_local ~= nil and boot_y_local < py - 0.12 then
+            -- Si el pivote del portón está aún más atrás, desplazar suavemente hacia el interior del hueco
+            py = math.clamp(boot_y_local - 0.18, -2.15, -1.76)
+        end
+    elseif vclass == 2 or vclass == 9 then
+        -- 3) SUVs, todoterrenos y pickups (asentado en el suelo de la caja/maletero, sin flotar)
+        profile = "suv_pickup"
+        local max_lat = if has_dims then math.clamp(max_x * 0.44, 0.28, 0.52) else 0.46
+        px = math.clamp(bx + (off_x * 0.85), -max_lat, max_lat)
+
+        if has_dims then
+            py = math.clamp(min_y + 0.78, -2.42, -1.62)
+            local bed_z = min_z + (max_z - min_z) * 0.35
+            local prop_adj = if is_bag then 0.04 elseif is_crate then -0.03 else 0.0
+            pz = math.clamp(bed_z + prop_adj, -0.06, 0.09)
+        else
+            py = -1.80
+            pz = if is_crate then 0.02 elseif is_bag then 0.08 else 0.04
+        end
+    elseif vclass == 10 or vclass == 12 or vclass == 17 or vclass == 20 then
+        -- 4) Furgonetas, industriales, servicios y comerciales
+        profile = "van_truck"
+        px = bx + off_x
+        if has_dims and min_y < -2.85 then
+            py = math.clamp(min_y + 1.15, -3.10, by)
+        else
+            py = by
+        end
+        pz = bz
+    else
+        -- Respaldo seguro para clases no contempladas
+        profile = "fallback"
+        px = math.clamp(bx + (off_x * 0.80), -0.44, 0.44)
+        if has_dims then
+            py = math.clamp(min_y + 0.68, -2.18, -1.70)
+            pz = math.clamp(min_z + (max_z - min_z) * 0.37, -0.06, 0.08)
+        else
+            py = -1.85
+            pz = 0.02
+        end
+    end
+
+    local dbg_info = {
+        model_veh = model_hex,
+        vclass = vclass,
+        profile = profile,
+        has_dims = has_dims,
+        min_y = min_y,
+        max_y = max_y,
+        item_model = item_model,
+        px = px,
+        py = py,
+        pz = pz,
+    }
+    return px, py, pz, rx, ry, rz, dbg_info
+end
+
+function M.log_trunk_stow(cfg: any, dbg: any, attached_ok: boolean)
+    if cfg == nil or cfg.DEBUG_LOGS ~= true or dbg == nil then
+        return
+    end
+    vise.log(string.format(
+        "[food_delivery] stow_trunk: veh=%s class=%d (%s, dims=%s) item=%s off=(%.2f, %.2f, %.2f) attached=%s",
+        tostring(dbg.model_veh),
+        tonumber(dbg.vclass) or -1,
+        tostring(dbg.profile),
+        tostring(dbg.has_dims),
+        tostring(dbg.item_model),
+        tonumber(dbg.px) or 0.0,
+        tonumber(dbg.py) or 0.0,
+        tonumber(dbg.pz) or 0.0,
+        tostring(attached_ok)
+    ))
+end
+
 -- Catálogo oficial de pedidos (`carryStyle`: "box" | "beer" | "bag")
 function M.build_order_catalog(cfg: any): { any }
     return {
