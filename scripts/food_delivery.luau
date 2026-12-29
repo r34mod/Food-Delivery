@@ -106,189 +106,13 @@ CFG.DEBUG_LOGS = false -- false = consola limpia en uso normal ([Home] y [End] s
 -- ----------------------------------------------------------------------------
 -- Sistema de localización ES / EN sincronizado con LOCALIZATION::GET_CURRENT_LANGUAGE
 -- Códigos de idioma RAGE: 4 = Español (España), 11 = Español (Latinoamérica), resto = Inglés
+-- Las tablas de cadenas y el renderizado HUD residen en `scripts/lib/food_delivery_ui.luau`.
 -- ----------------------------------------------------------------------------
 type LangCode = "es" | "en"
 
-L10n.STRINGS = {
-    es = {
-        -- Prompts nativos
-        prompt_start = "EMPEZAR REPARTO — MANTENER X (%s)",
-        prompt_pickup = "RECOGER PEDIDO",
-        prompt_trunk_stow = "GUARDAR PEDIDO EN EL MALETERO",
-        prompt_trunk_open_stow = "ABRIR MALETERO Y GUARDAR PEDIDO",
-        prompt_bike_stow = "GUARDAR PEDIDO EN LA MOTO",
-        prompt_trunk_unload = "SACAR PEDIDO DEL MALETERO",
-        prompt_trunk_open_unload = "ABRIR MALETERO Y SACAR PEDIDO",
-        prompt_bike_unload = "SACAR PEDIDO DE LA MOTO",
-        prompt_deliver = "ENTREGAR PEDIDO (MANTENER X)",
-        -- Blips y HUD
-        blip_order = "Pedido",
-        blip_delivery = "Entrega",
-        hud_time = "TIEMPO",
-        hud_cargo = "PEDIDO",
-        -- Toasts / Notificaciones
-        toast_new_order = "Nuevo pedido",
-        toast_new_order_vip = "Nuevo pedido VIP",
-        toast_new_order_body = "Entrega en %.1f km — Tiempo: %s | %s (%s).",
-        toast_trunk_loaded_title = "Maletero cargado",
-        toast_trunk_loaded_body = "Conduce hasta el punto de entrega marcado en el GPS.",
-        toast_bike_loaded_title = "Pedido asegurado",
-        toast_bike_loaded_body = "Conduce hasta el punto de entrega marcado en el GPS.",
-        toast_veh_required_title = "Vehículo requerido",
-        toast_veh_required_body = "Acércate a un coche o moto para guardar el pedido.",
-        toast_cargo_title = "Estado del pedido",
-        toast_cargo_damaged_light = "¡Cuidado! El golpe ha sacudido el pedido (%d%%).",
-        toast_cargo_damaged_heavy = "Pedido muy dañado (%d%%). Conduce con cuidado.",
-        toast_cargo_damaged_beer = "¡Las botellas están recibiendo golpes! Integridad: %d%%.",
-        toast_cargo_critical = "¡Pedido al límite (%d%%)! Un golpe más lo arruinará.",
-        toast_cargo_critical_beer = "¡Botellas casi rotas (%d%%)! Un choque más arruinará el pedido.",
-        toast_cargo_ruined_title = "Pedido arruinado",
-        toast_cargo_ruined_reason = "El pedido quedó destrozado por los golpes.",
-        toast_time_1min_title = "Tiempo límite",
-        toast_time_1min_body = "Queda 1 minuto para completar la entrega.",
-        toast_time_20s_title = "¡Date prisa!",
-        toast_time_20s_body = "Quedan 20 segundos antes de que caduque el pedido.",
-        toast_order_expired_title = "Pedido caducado",
-        toast_order_expired_reason = "Pedido caducado / fuera de tiempo.",
-        toast_order_expired_streak = "%s Racha reiniciada a 0 (antes: %d).",
-        toast_order_cancelled_title = "Reparto cancelado",
-        toast_order_cancelled_body = "Pedido cancelado. Entregas completadas: %d ($%d).",
-        toast_order_cancelled_streak = "Pedido cancelado. Racha reiniciada a 0. Entregas: %d ($%d).",
-        toast_next_pickup_title = "Siguiente pedido",
-        toast_next_pickup_body = "Ve a %s (%.1f km) · Mantén ○ / B / Backspace para terminar turno.",
-        toast_shift_ended_title = "Turno finalizado",
-        toast_shift_ended_body = "%d entregas · $%d ganados.",
-        toast_shift_ended_streak = "%d entregas · $%d ganados · Racha conservada: %d.",
-        toast_delivery_done_title = "Entrega completada",
-        toast_delivery_rank_streak = "%s · Racha: %d",
-        toast_delivery_tip_rank_streak = "Propina rápida incluida · %s · Racha: %d",
-        toast_delivery_vip_rank_streak = "Pedido VIP · %s · Racha: %d",
-        toast_delivery_vip_tip_rank_streak = "Pedido VIP · Propina rápida · %s · Racha: %d",
-        toast_delivery_simple_tip = "Propina rápida incluida.",
-        toast_delivery_simple_base = "Tarifa estándar abonada.",
-        toast_delivery_fallback_cash = "+$%d · %s",
-        toast_rank_up_title = "¡Subiste de rango: %s!",
-        toast_incapacitated = "Has quedado incapacitado",
-        toast_coords_err = "No se pudieron leer las coordenadas del jugador",
-        hint_debug_title = "Depuración Reparto",
-        hint_debug_body = "Estado, coordenadas y blips volcados en vise.log.",
-        hint_coords_title = "Coordenadas de mostrador",
-        hint_coords_body = "pickupCoords guardadas en vise.log.",
-        -- Rangos y desbloqueos
-        rank_novato_name = "Novato",
-        rank_novato_hint = "Pedidos estándar cercanos (0.4 – 1.2 km) desbloqueados.",
-        rank_express_name = "Repartidor Express",
-        rank_express_hint = "Rutas medias/largas (1.2 – 2.8 km), mejor pago base (+15%) y +15% de propina desbloqueados.",
-        rank_vip_name = "Repartidor VIP",
-        rank_vip_hint = "Pedidos grandes VIP (2.8 – 5.5 km), más tiempo límite y +30% de propina desbloqueados.",
-        -- Catálogo de pedidos
-        item_hot_food_box = "Caja de comida caliente",
-        item_meal_box = "Caja de menú a domicilio",
-        item_thermal_bag = "Bolsa térmica de pedido",
-        item_fastfood_bag = "Bolsa cerrada de comida rápida",
-        item_ecola_pack = "Pack de latas eCola",
-        item_sprunk_pack = "Pack de latas Sprunk",
-        item_azteca_pack = "Pack de latas Azteca Gold",
-        item_piswasser_pack = "Pack de cervezas Pißwasser",
-        item_barracho_pack = "Pack de cervezas Barracho",
-        item_piswasser_crate = "Caja de botellas Pißwasser",
-        item_pizza_box = "Caja de pizza 24/7",
-        item_247_bag = "Bolsa cerrada de comida 24/7",
-        item_pantry_box = "Caja de despensa 24/7",
-        item_vip_catering = "Lote VIP de catering para fiesta",
-        item_vip_beer = "Lote VIP de cervezas Pißwasser",
-        item_vip_cans = "Lote VIP de latas para evento",
-    },
-    en = {
-        -- Native prompts
-        prompt_start = "START DELIVERY — HOLD X (%s)",
-        prompt_pickup = "PICK UP ORDER",
-        prompt_trunk_stow = "STOW ORDER IN TRUNK",
-        prompt_trunk_open_stow = "OPEN TRUNK & STOW ORDER",
-        prompt_bike_stow = "STOW ORDER ON BIKE",
-        prompt_trunk_unload = "TAKE ORDER FROM TRUNK",
-        prompt_trunk_open_unload = "OPEN TRUNK & TAKE ORDER",
-        prompt_bike_unload = "TAKE ORDER FROM BIKE",
-        prompt_deliver = "DELIVER ORDER (HOLD X)",
-        -- Blips & HUD
-        blip_order = "Order",
-        blip_delivery = "Delivery",
-        hud_time = "TIME",
-        hud_cargo = "ORDER",
-        -- Toasts / Notifications
-        toast_new_order = "New Delivery",
-        toast_new_order_vip = "New VIP Delivery",
-        toast_new_order_body = "Deliver in %.1f km — Time: %s | %s (%s).",
-        toast_trunk_loaded_title = "Trunk Loaded",
-        toast_trunk_loaded_body = "Drive to the delivery drop-off marked on your GPS.",
-        toast_bike_loaded_title = "Order Secured",
-        toast_bike_loaded_body = "Ride to the delivery drop-off marked on your GPS.",
-        toast_veh_required_title = "Vehicle Required",
-        toast_veh_required_body = "Walk up to a car or bike to stow the order.",
-        toast_cargo_title = "Order Condition",
-        toast_cargo_damaged_light = "Watch out! That hit jostled the order (%d%%).",
-        toast_cargo_damaged_heavy = "Order badly damaged (%d%%). Drive carefully.",
-        toast_cargo_damaged_beer = "The bottles are taking hits! Integrity: %d%%.",
-        toast_cargo_critical = "Order nearly ruined (%d%%)! One more hit will destroy it.",
-        toast_cargo_critical_beer = "Bottles nearly shattered (%d%%)! One more crash will ruin the order.",
-        toast_cargo_ruined_title = "Order Ruined",
-        toast_cargo_ruined_reason = "The order was ruined from impacts.",
-        toast_time_1min_title = "Time Limit",
-        toast_time_1min_body = "1 minute left to complete the delivery.",
-        toast_time_20s_title = "Hurry Up!",
-        toast_time_20s_body = "20 seconds left before the order expires.",
-        toast_order_expired_title = "Order Expired",
-        toast_order_expired_reason = "Order expired / out of time.",
-        toast_order_expired_streak = "%s Streak reset to 0 (was: %d).",
-        toast_order_cancelled_title = "Delivery Cancelled",
-        toast_order_cancelled_body = "Order cancelled. Completed deliveries: %d ($%d).",
-        toast_order_cancelled_streak = "Order cancelled. Streak reset to 0. Deliveries: %d ($%d).",
-        toast_next_pickup_title = "Next Order",
-        toast_next_pickup_body = "Head to %s (%.1f km) · Hold ○ / B / Backspace to end shift.",
-        toast_shift_ended_title = "Shift Ended",
-        toast_shift_ended_body = "%d deliveries · $%d earned.",
-        toast_shift_ended_streak = "%d deliveries · $%d earned · Streak kept: %d.",
-        toast_delivery_done_title = "Delivery Complete",
-        toast_delivery_rank_streak = "%s · Streak: %d",
-        toast_delivery_tip_rank_streak = "Fast tip included · %s · Streak: %d",
-        toast_delivery_vip_rank_streak = "VIP Order · %s · Streak: %d",
-        toast_delivery_vip_tip_rank_streak = "VIP Order · Fast tip · %s · Streak: %d",
-        toast_delivery_simple_tip = "Fast tip included.",
-        toast_delivery_simple_base = "Standard fare paid.",
-        toast_delivery_fallback_cash = "+$%d · %s",
-        toast_rank_up_title = "Rank Up: %s!",
-        toast_incapacitated = "You were incapacitated",
-        toast_coords_err = "Could not read player coordinates",
-        hint_debug_title = "Delivery Debug",
-        hint_debug_body = "State, coordinates, and blips dumped to vise.log.",
-        hint_coords_title = "Counter Coordinates",
-        hint_coords_body = "pickupCoords saved to vise.log.",
-        -- Ranks & unlocks
-        rank_novato_name = "Rookie",
-        rank_novato_hint = "Standard nearby deliveries (0.4 – 1.2 km) unlocked.",
-        rank_express_name = "Express Courier",
-        rank_express_hint = "Longer routes (1.2 – 2.8 km), higher base pay (+15%), and +15% tip bonus unlocked.",
-        rank_vip_name = "VIP Courier",
-        rank_vip_hint = "Large VIP orders (2.8 – 5.5 km), extra time limit, and +30% tip bonus unlocked.",
-        -- Order catalog
-        item_hot_food_box = "Hot Food Delivery Box",
-        item_meal_box = "Takeout Meal Box",
-        item_thermal_bag = "Thermal Delivery Bag",
-        item_fastfood_bag = "Sealed Fast-Food Bag",
-        item_ecola_pack = "eCola Can Pack",
-        item_sprunk_pack = "Sprunk Can Pack",
-        item_azteca_pack = "Azteca Gold Can Pack",
-        item_piswasser_pack = "Pißwasser Beer Pack",
-        item_barracho_pack = "Barracho Beer Pack",
-        item_piswasser_crate = "Pißwasser Beer Crate",
-        item_pizza_box = "24/7 Pizza Box",
-        item_247_bag = "Sealed 24/7 Food Bag",
-        item_pantry_box = "24/7 Grocery Box",
-        item_vip_catering = "VIP Party Catering Box",
-        item_vip_beer = "VIP Pißwasser Beer Crate",
-        item_vip_cans = "VIP Event Can Pack",
-    },
-}
+Hud.ui_mod = require("food_delivery_ui")
+State.world_mod = require("food_delivery_world")
+L10n.STRINGS = Hud.ui_mod.STRINGS
 
 L10n.active_lang = if CFG.LANGUAGE_OVERRIDE == "es" or CFG.LANGUAGE_OVERRIDE == "en" then CFG.LANGUAGE_OVERRIDE else "en"
 L10n.language_synced = CFG.LANGUAGE_OVERRIDE ~= "auto"
@@ -384,10 +208,65 @@ Data.DEBUG_STORE_PAD_WATCH = {
 
 -- Teclas de teclado
 CFG.VK_E = 0x45 -- Interactuar (recoger paquete / maletero / entregar)
-CFG.VK_BACK = 0x08 -- Backspace: cancelar pedido activo en teclado
+CFG.VK_BACK = 0x08 -- Backspace: cancelar pedido activo / cerrar panel en teclado
+CFG.VK_ESC = 0x1B -- Escape: cerrar panel de estadísticas sin cancelar pedido
 CFG.VK_PGDN = 0x22 -- PgDn: alternativa para cancelar pedido activo en teclado
 CFG.VK_END = 0x23 -- Guardar coordenadas actuales en vise.log
 CFG.VK_HOME = 0x24 -- Volcado de depuración en vise.log
+
+-- Panel de estadísticas y disposición dinámica del HUD (escala relativa a la altura del viewport)
+CFG.ENABLE_STATS_PANEL = true
+CFG.STATS_PANEL_KEY_PC = 0x76 -- F7 (sin conflictos en scripts activos de K:\Juegos\VODKA\scripts\)
+CFG.CARGO_FLASH_DURATION_S = 0.90 -- duración del destello ámbar/rojo + delta -XX% al recibir golpe
+CFG.HUD_LIFT_BASE = 68.0 -- nivel 0: margen base inferior derecho (conduciendo sin prompts)
+CFG.HUD_LIFT_MED = 124.0 -- nivel 1: 1 prompt nativo o a pie cargando paquete
+CFG.HUD_LIFT_HIGH = 176.0 -- nivel 2: pila de 2 prompts nativos (cerca de maletero o puerta)
+CFG.HUD_LIFT_SMOOTH_SPEED = 10.0 -- suavizado vertical del desplazamiento (1/s)
+
+-- ============================================================================
+-- Fase 2 v1.1: Pedidos dobles, Modificadores, Clima/Noche y Vehículo de trabajo
+-- ============================================================================
+CFG.ENABLE_DOUBLE_DELIVERIES = true
+CFG.DOUBLE_CHANCE_EXPRESS = 0.30
+CFG.DOUBLE_CHANCE_VIP = 0.45
+CFG.DOUBLE_SECOND_STOP_MIN_M = 120.0
+CFG.DOUBLE_SECOND_STOP_MAX_M = 650.0
+CFG.DOUBLE_EXTRA_TIME_S = 75
+CFG.DOUBLE_ROUTE_BONUS_PCT = 0.25 -- +25% sobre la suma base de ambas paradas al completar 2/2
+CFG.XP_DOUBLE_BONUS = 25
+
+CFG.ENABLE_ORDER_MODIFIERS = true
+CFG.MODIFIER_TRIGGER_CHANCE = 0.20 -- probabilidad total de 1 modificador por parada
+CFG.MODIFIER_SILENT_BONUS_PCT = 0.15
+CFG.XP_SILENT_BONUS = 10
+CFG.MODIFIER_URGENT_TIME_MULT = 0.72 -- mínimo 120 s
+CFG.MODIFIER_URGENT_TIP_MULT = 1.60
+CFG.XP_URGENT_BONUS = 15
+CFG.MODIFIER_CURBSIDE_WAIT_S = 14.0
+CFG.MODIFIER_CURBSIDE_RADIUS_M = 4.8
+
+-- Multiplicadores ambientales (natives verificadas en GTA VI 1.0.2.1: CLOCK::GET_CLOCK_HOURS,
+-- MISC::GET_RAIN_LEVEL, MISC::GET_PREV_WEATHER_TYPE_HASH_NAME, MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME)
+CFG.ENABLE_ENV_BONUS = true
+CFG.ENV_BONUS_NIGHT_PCT = 0.15 -- 21:00 - 05:59
+CFG.ENV_BONUS_RAIN_PCT = 0.20 -- lluvia / drizzle
+CFG.ENV_BONUS_STORM_PCT = 0.25 -- tormenta / thunder / hurricane / hail
+CFG.ENV_BONUS_MAX_PCT = 0.25 -- tope máximo combinado
+CFG.ENV_POLL_INTERVAL_S = 3.0
+
+-- Vehículo de reparto opcional (solo 4 ruedas con maletero/carga real; modelos verificados en GTA VI 1.0.2.1)
+CFG.ENABLE_WORK_VEHICLE = true
+CFG.WORK_VEHICLE_MODE = "van" -- siempre furgoneta/coche de 4 ruedas con carga real (nunca bicis ni scooters)
+CFG.WORK_VEHICLE_MAX_PLAYER_DIST_M = 35.0
+CFG.WORK_VEHICLE_CHECK_MODE = "last_only" -- solo último vehículo real del jugador; NPCs aparcados nunca bloquean el spawn
+CFG.WORK_VEHICLE_SEARCH_RADIUS_M = 55.0 -- prioridad máxima en load_trunk para localizar la furgoneta/coche spawneado
+CFG.WORK_VEHICLE_ABANDON_DIST_M = 50.0 -- si quedó a > 50 m o destruido, se reemplaza al iniciar turno
+
+Data.WORK_VEHICLE_MODELS = {
+    van = { "rumpo", "speedo", "burrito", "minivan", "boxville", "youga2", "yougaxl" },
+    sedan = { "stanierg2", "stanier", "primo", "emperor", "intruder", "asterope2", "feroci", "sultan" },
+}
+Data.CUSTOM_PARKING_COORDS = {} -- [store_id] = { x, y, z, heading_rad }
 
 -- ============================================================================
 -- Ajuste rápido de agarre por tipo de pedido (guardar en caliente para afinar)
@@ -502,19 +381,25 @@ Data.UNIFORM_OUTFITS = {
 -- ============================================================================
 -- Daño a la carga (solo durante `drive_to_drop`) y animación de llamar a la puerta
 -- Natives verificadas en GTA VI 1.0.2.1:
---   - Impactos: `ENTITY::GET_ENTITY_SPEED` ("h->f32"), `VEHICLE::GET_VEHICLE_BODY_HEALTH` ("h->f32"),
---               `ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING` ("h->b")
+--   - Impactos: `ENTITY::GET_ENTITY_VELOCITY` ("h,i32->v3", bone=-1 vía ViseHelpers.entity_velocity),
+--               `ENTITY::GET_ENTITY_SPEED` ("h->f32"), `ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING` ("h->b"),
+--               `VEHICLE::GET_VEHICLE_BODY_HEALTH` ("h->f32", escala 0..1 -> normalizada a 0..1000),
+--               `VEHICLE::GET_VEHICLE_ENGINE_HEALTH` ("h->f32", escala 0..1 -> normalizada a 0..1000)
 --   - Llamar a la puerta: `STREAMING::REQUEST_ANIM_DICT` ("u32->"), `STREAMING::HAS_ANIM_DICT_LOADED` ("u32->b"),
 --               reproducción upper-body vía `vise.anim.play` / `vise.anim.stop` con clip real de `anim.rpf`:
 --               dict `"gameplay@interaction_prop@ambient@door_knocking@rh@var_01"`, clip `"rf_enter"`
 --   - Sonido sutil de timbre/aviso: `VISE::_PHONE_PLAY_SOUND` ("u32->b", 0x175D347A)
 -- ============================================================================
 CFG.ENABLE_CARGO_DAMAGE = true
-CFG.CARGO_IMPACT_COOLDOWN_S = 1.2
-CFG.CARGO_DELTA_SPEED_MIN_MPS = 5.5 -- caída brusca de velocidad en un tick (~20 km/h)
-CFG.CARGO_BODY_HEALTH_DROP_MIN = 18.0 -- pérdida súbita de salud de carrocería
-CFG.CARGO_DAMAGE_MIN_PCT = 8.0
-CFG.CARGO_DAMAGE_MAX_PCT = 28.0
+CFG.CARGO_IMPACT_COOLDOWN_S = 0.70 -- cooldown breve entre golpes para registrar impactos seguidos sin vaciar de golpe
+CFG.CARGO_DELTA_SPEED_MIN_MPS = 0.9 -- caída escalar mínima con colisión confirmada por el motor
+CFG.CARGO_DELTA_VEL_COLLIDED_MIN = 1.1 -- cambio vectorial |Δv| mínimo con colisión confirmada (cualquier dirección)
+CFG.CARGO_DELTA_VEL_NO_COLL_MIN = 3.2 -- |Δv| mínimo sin flag de colisión (solo impacto seco, nunca frenazo)
+CFG.CARGO_DECEL_NO_COLL_MIN = 42.0 -- desaceleración mínima (m/s² > 4.2G) para evitar falsos positivos al frenar
+CFG.CARGO_BODY_HEALTH_DROP_MIN = 0.8 -- pérdida mínima de carrocería (escala 0..1000; GTA VI 0..1 se multiplica x1000)
+CFG.CARGO_ENGINE_HEALTH_DROP_MIN = 1.5 -- pérdida mínima de motor (escala 0..1000; GTA VI 0..1 se multiplica x1000)
+CFG.CARGO_DAMAGE_MIN_PCT = 2.0 -- roce leve: 2% – 6%
+CFG.CARGO_DAMAGE_MAX_PCT = 28.0 -- choque grave: 16% – 28%
 CFG.CARGO_FRAGILE_BEER_MULT = 1.35 -- multiplicador extra para packs de cervezas/botellas
 
 CFG.ENABLE_DOOR_KNOCK_ANIM = true
@@ -540,6 +425,9 @@ CFG.XP_VIP_BONUS = 20 -- Reputación/XP extra por pedidos VIP
 CFG.PROGRESSION_KEY_COMPLETED = "food_delivery_completed"
 CFG.PROGRESSION_KEY_REPUTATION = "food_delivery_reputation"
 CFG.PROGRESSION_KEY_STREAK = "food_delivery_streak"
+CFG.PROGRESSION_KEY_BEST_STREAK = "food_delivery_best_streak"
+CFG.PROGRESSION_KEY_PERFECT = "food_delivery_perfect_deliveries"
+CFG.PROGRESSION_KEY_TOTAL_EARNINGS = "food_delivery_total_earnings"
 
 type DeliveryRank = {
     id: string,
@@ -724,162 +612,7 @@ function L10n.get_order_label(item: OrderItem): string
     return T(item.label_key)
 end
 
-Data.ORDER_CATALOG = {
-    -- Restaurantes / Comida rápida
-    {
-        label_key = "item_hot_food_box",
-        kind = "burger",
-        carryStyle = "box",
-        model = "prop_am_ld_box_csc_mlm_dlvr1",
-        trunk_pos = { 0.0, -1.65, 0.20 },
-        trunk_rot = { 0.0, 0.0, 1.5708 },
-    },
-    {
-        label_key = "item_meal_box",
-        kind = "burger",
-        carryStyle = "box",
-        model = "prop_am_box_cardboard_sahara_02a_carry",
-        trunk_pos = { 0.0, -1.65, 0.20 },
-        trunk_rot = { 0.0, 0.0, 1.5708 },
-    },
-    {
-        label_key = "item_thermal_bag",
-        kind = "burger",
-        carryStyle = "box",
-        model = "prop_am_food_bag_hotbox_01a",
-        trunk_pos = { 0.0, -1.65, 0.18 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-    {
-        label_key = "item_fastfood_bag",
-        kind = "burger",
-        carryStyle = "box",
-        model = "prop_am_food_bag_l_01a",
-        trunk_pos = { -0.15, -1.65, 0.18 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-    -- Minimarkets / Tiendas 24/7 — Packs de latas (carryStyle = "box": igual que caja a dos manos)
-    {
-        label_key = "item_ecola_pack",
-        kind = "grocery",
-        carryStyle = "box",
-        model = "prop_am_soda_ecola_pack_01b",
-        trunk_pos = { -0.16, -1.65, 0.16 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-    {
-        label_key = "item_sprunk_pack",
-        kind = "grocery",
-        carryStyle = "box",
-        model = "prop_am_soda_sprunk_pack_01a",
-        trunk_pos = { -0.16, -1.65, 0.16 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-    {
-        label_key = "item_azteca_pack",
-        kind = "grocery",
-        carryStyle = "box",
-        model = "prop_am_soda_aztecagold_pack_01a",
-        trunk_pos = { -0.16, -1.65, 0.16 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-    -- Minimarkets / Tiendas 24/7 — Cervezas / botellas (carryStyle = "beer")
-    {
-        label_key = "item_piswasser_pack",
-        kind = "grocery",
-        carryStyle = "beer",
-        model = "prop_am_beer_piswasser_pack_01a",
-        carriable_config = CFG.CARRIABLE_CONFIG_BEER_PACK,
-        carriable_slot = 0,
-        carriable_flags = 512,
-        trunk_pos = { 0.16, -1.65, 0.16 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-    {
-        label_key = "item_barracho_pack",
-        kind = "grocery",
-        carryStyle = "beer",
-        model = "prop_am_beer_barracho_pack_01a",
-        carriable_config = CFG.CARRIABLE_CONFIG_BEER_PACK,
-        carriable_slot = 0,
-        carriable_flags = 512,
-        trunk_pos = { 0.16, -1.65, 0.16 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-    {
-        label_key = "item_piswasser_crate",
-        kind = "grocery",
-        carryStyle = "beer",
-        model = "prop_am_crate_beer_pisswasser_01b_carry",
-        carriable_config = CFG.CARRIABLE_CONFIG_BEER_CRATE,
-        carriable_slot = CFG.CARRIABLE_SLOT_BEER_CRATE,
-        carriable_flags = 256,
-        trunk_pos = { 0.0, -1.65, 0.20 },
-        trunk_rot = { 0.0, 0.0, 1.5708 },
-    },
-    -- Minimarkets / Tiendas 24/7 — Comida cerrada y caja de despensa (sin bolsa abierta vacía)
-    {
-        label_key = "item_pizza_box",
-        kind = "grocery",
-        carryStyle = "box",
-        model = "prop_am_pizza_box_barrenland_01a",
-        trunk_pos = { -0.10, -1.65, 0.18 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-    {
-        label_key = "item_247_bag",
-        kind = "grocery",
-        carryStyle = "box",
-        model = "prop_am_food_bag_m_01a",
-        trunk_pos = { -0.15, -1.65, 0.18 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-    {
-        label_key = "item_pantry_box",
-        kind = "grocery",
-        carryStyle = "box",
-        model = "prop_am_box_cardboard_sahara_02a_carry",
-        trunk_pos = { 0.0, -1.65, 0.20 },
-        trunk_rot = { 0.0, 0.0, 1.5708 },
-    },
-    -- Pedidos grandes VIP (desbloqueados a partir de Repartidor VIP: 15+ entregas)
-    {
-        label_key = "item_vip_catering",
-        kind = "burger",
-        carryStyle = "box",
-        model = "prop_am_ld_box_csc_mlm_dlvr1",
-        vip_only = true,
-        extra_pay = 110,
-        extra_time_s = 45,
-        trunk_pos = { 0.0, -1.65, 0.20 },
-        trunk_rot = { 0.0, 0.0, 1.5708 },
-    },
-    {
-        label_key = "item_vip_beer",
-        kind = "grocery",
-        carryStyle = "beer",
-        model = "prop_am_crate_beer_pisswasser_01b_carry",
-        carriable_config = CFG.CARRIABLE_CONFIG_BEER_CRATE,
-        carriable_slot = CFG.CARRIABLE_SLOT_BEER_CRATE,
-        carriable_flags = 256,
-        vip_only = true,
-        extra_pay = 125,
-        extra_time_s = 45,
-        trunk_pos = { 0.0, -1.65, 0.20 },
-        trunk_rot = { 0.0, 0.0, 1.5708 },
-    },
-    {
-        label_key = "item_vip_cans",
-        kind = "grocery",
-        carryStyle = "box",
-        model = "prop_am_soda_ecola_pack_01b",
-        vip_only = true,
-        extra_pay = 100,
-        extra_time_s = 40,
-        trunk_pos = { -0.16, -1.65, 0.16 },
-        trunk_rot = { 0.0, 0.0, 0.0 },
-    },
-}
+Data.ORDER_CATALOG = State.world_mod.build_order_catalog(CFG)
 
 -- ----------------------------------------------------------------------------
 -- Zonas de recogida (únicos lugares donde iniciar/encadenar repartos) y casas
@@ -940,20 +673,28 @@ function Data.count_pickup_categories(): (number, number)
     return minimarkets, restaurants
 end
 
--- Catálogo completo de 245 edificios y viviendas reales cargado desde `lib/food_delivery_dropoffs.luau`
--- (casas, apartamentos, moteles, hoteles, bares, oficinas, boutiques, talleres y locales VIP).
+-- Lista rápida de exclusión por ID de destino: si encuentras un edificio conflictivo en juego,
+-- pulsa [Home] para leer `id=...` en `DESTINO ACTIVO` (vise.log) y añade aquí `["ese_id"] = true`.
+Data.EXCLUDED_DROPOFF_IDS = {
+    -- Ejemplo: ["bar_bk_02_sg96382"] = true,
+}
+
+-- Catálogo completo de 224 edificios y viviendas civiles reales cargado desde `lib/food_delivery_dropoffs.luau`
+-- (casas, apartamentos, hoteles, bares, oficinas, boutiques, talleres y locales VIP; purgados 21 recintos hostiles).
 Data.DROP_OFF_POINTS = {}
 for _, loc in ipairs(DropoffLocations) do
-    table.insert(Data.DROP_OFF_POINTS, {
-        id = loc.id,
-        name = loc.name,
-        name_en = loc.name_en,
-        zone = loc.zone,
-        x = loc.x,
-        y = loc.y,
-        z = loc.z,
-        vip_only = loc.vip_only,
-    })
+    if not Data.EXCLUDED_DROPOFF_IDS[loc.id] then
+        table.insert(Data.DROP_OFF_POINTS, {
+            id = loc.id,
+            name = loc.name,
+            name_en = loc.name_en,
+            zone = loc.zone,
+            x = loc.x,
+            y = loc.y,
+            z = loc.z,
+            vip_only = loc.vip_only,
+        })
+    end
 end
 
 -- ----------------------------------------------------------------------------
@@ -968,6 +709,7 @@ end
 Controls.prev_control = {}
 Controls.prev_key = {}
 Controls.prev_pad_x = false
+Controls.prev_pad_cancel = false
 Controls.cancel_hold_elapsed = 0.0
 Controls.pad_debug_log_cooldown = 0.0
 
@@ -980,7 +722,37 @@ function Controls.is_gamepad_button_down(btn: string): boolean
         return false
     end
     local ok, down = pcall(inp.pad_is_down, btn)
-    return ok and down == true
+    if ok and down == true then
+        State.last_input_device = "pad"
+        return true
+    end
+    return false
+end
+
+-- Actualiza `State.last_input_device` ("pad" | "kb") según la actividad reciente de mando o teclado
+function Controls.update_last_input_device()
+    if type(vise) ~= "table" or type(vise.input) ~= "table" then
+        return
+    end
+    local inp: any = vise.input
+    if type(inp.pad_is_down) == "function" then
+        for _, btn in ipairs({ "A", "B", "X", "Y", "LB", "RB", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT" }) do
+            local ok, down = pcall(inp.pad_is_down, btn)
+            if ok and down == true then
+                State.last_input_device = "pad"
+                return
+            end
+        end
+    end
+    if type(inp.is_key_down) == "function" then
+        for _, vk in ipairs({ 0x57, 0x41, 0x53, 0x44, 0x20, CFG.VK_E, CFG.START_JOB_KEY_PC, CFG.VK_BACK, CFG.VK_ESC, CFG.VK_PGDN, CFG.STATS_PANEL_KEY_PC }) do
+            local ok, down = pcall(inp.is_key_down, vk)
+            if ok and down == true then
+                State.last_input_device = "kb"
+                return
+            end
+        end
+    end
 end
 
 function Controls.is_control_physically_down(action_hash: number): (boolean, string?)
@@ -1060,11 +832,21 @@ function Controls.pad_x_just_pressed(): boolean
     return edge
 end
 
+function Controls.pad_cancel_just_pressed(): boolean
+    local down = Controls.is_pad_cancel_down()
+    local edge = down and not Controls.prev_pad_cancel
+    Controls.prev_pad_cancel = down
+    return edge
+end
+
 function Controls.key_just_pressed(vk: number): boolean
     if type(vise) ~= "table" or type(vise.input) ~= "table" or type(vise.input.is_key_down) ~= "function" then
         return false
     end
     local down = vise.input.is_key_down(vk)
+    if down then
+        State.last_input_device = "kb"
+    end
     local was_down = Controls.prev_key[vk] == true
     Controls.prev_key[vk] = down
     return down and not was_down
@@ -1476,142 +1258,86 @@ function Hud.update_hold_drop_prompt(dt: number, x: number, y: number, z: number
 end
 
 -- ----------------------------------------------------------------------------
--- Temporizador + barra de integridad del pedido estilo Rockstar (esquina inferior derecha)
--- (Ocultación automática en pausa/mapa, fundidos y cinemáticas; sin recuadro * BONUS)
+-- HUD unificado estilo Rockstar (esquina inferior derecha escalada por altura)
+-- + Píldora persistente de fin de turno (`go_to_next_pickup`)
+-- + Panel de estadísticas del repartidor (`F7`)
+-- (Ocultación automática global `Hud.ui_suppressed` en pausa/mapa, fundidos y cinemáticas)
 -- ----------------------------------------------------------------------------
+Hud.ui_suppressed = false
 Hud.timer_hud_visible = false
-Hud.timer_hud_suppressed = false
 Hud.timer_hud_remaining_s = 0
 Hud.timer_hud_total_s = 1
 Hud.timer_hud_tip_active = true
 Hud.cargo_hud_visible = false
 Hud.cargo_hud_integrity = 100.0
+Hud.order_is_vip = false
+Hud.route_step_label = nil -- "1/2" / "2/2" en pedidos dobles
+Hud.order_modifier = nil -- "silent" | "urgent" | "curbside" | nil
+Hud.env_bonus_label = nil -- poblado automáticamente por Job.tick_environment (noche/lluvia/tormenta)
+Hud.cargo_hit_flash_timer = 0.0
+Hud.cargo_hit_last_delta = 0
+Hud.cargo_hit_is_heavy = false
+Hud.hud_lift_offset = CFG.HUD_LIFT_BASE
+Hud.hud_lift_target = CFG.HUD_LIFT_BASE
+Hud.shift_hint_visible = false
+Hud.shift_hint_store_name = ""
+Hud.shift_hint_dist_km = 0.0
+Hud.stats_panel_open = false
+Hud.stats_close_guard_pad = false
+Hud.objective_id = 0
+Hud.objective_last_text = ""
+
+-- UI 100 % nativa del juego: línea de objetivo oficial (`VISE::_SHOW_OBJECTIVE`) y menú nativo F7 (`GameUI.menu`)
+function Hud.set_native_objective(text: string)
+    Hud.ui_mod.set_native_objective(Hud, text)
+end
+
+function Hud.clear_native_objective()
+    Hud.ui_mod.clear_native_objective(Hud)
+end
 
 function Hud.clear_timer_hud()
     Hud.timer_hud_visible = false
-    Hud.timer_hud_suppressed = false
     Hud.timer_hud_remaining_s = 0
     Hud.timer_hud_total_s = 1
+    Hud.timer_hud_tip_active = true
     Hud.cargo_hud_visible = false
     Hud.cargo_hud_integrity = 100.0
+    Hud.order_is_vip = false
+    Hud.route_step_label = nil
+    Hud.order_modifier = nil
+    Hud.cargo_hit_flash_timer = 0.0
+    Hud.cargo_hit_last_delta = 0
+    Hud.cargo_hit_is_heavy = false
+    Hud.clear_native_objective()
 end
 
--- Comprueba en el hilo de script (`vise.on_tick`) si el menú de pausa/mapa, un fundido o una cinemática están activos
-function Hud.refresh_timer_hud_visibility()
-    if not Hud.timer_hud_visible then
-        Hud.timer_hud_suppressed = false
-        return
+function Hud.clear_shift_hint()
+    Hud.shift_hint_visible = false
+    Hud.shift_hint_store_name = ""
+    Hud.shift_hint_dist_km = 0.0
+end
+
+function Hud.tick_hud_state(dt: number)
+    if Hud.cargo_hit_flash_timer > 0.0 then
+        Hud.cargo_hit_flash_timer = math.max(0.0, Hud.cargo_hit_flash_timer - dt)
     end
-    if not vise.native.available() then
-        Hud.timer_hud_suppressed = true
-        return
+    if Hud.stats_panel_open and not GameUI.is_menu_open() then
+        Hud.stats_panel_open = false
     end
-    local ok_p, paused = pcall(vise.native.call, "MISC::_GET_PAUSE_STATE_FLAGS", "->b")
-    if ok_p and paused == true then
-        Hud.timer_hud_suppressed = true
-        return
-    end
-    local ok_f, faded = pcall(vise.native.call, "CAMERA::IS_SCREEN_FADED_OUT", "->b")
-    if ok_f and faded == true then
-        Hud.timer_hud_suppressed = true
-        return
-    end
-    local ok_c, cutscene = pcall(vise.native.call, "ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b")
-    if ok_c and cutscene == true then
-        Hud.timer_hud_suppressed = true
-        return
-    end
-    Hud.timer_hud_suppressed = false
 end
 
 function Hud.format_mmss(total_sec: number): string
-    local s = math.max(0, math.floor(total_sec))
-    local m = math.floor(s / 60)
-    local r = s % 60
-    return string.format("%02d:%02d", m, r)
+    return Hud.ui_mod.format_mmss(total_sec)
 end
 
-vise.ui.on_hud(function()
-    if not Hud.timer_hud_visible or Hud.timer_hud_suppressed then
-        return
-    end
-    local w, h = vise.ui.viewport_size()
-    if w <= 0 or h <= 0 then
-        return
-    end
+function Hud.update_state_objective(ctx: MissionFlow.FlowContext, state_name: string)
+    Hud.ui_mod.update_state_objective(Hud, T, ctx, state_name)
+end
 
-    -- Módulo discreto en esquina inferior derecha (encima de los prompts contextuales nativos)
-    local tw = 176
-    local th = 36
-    local tx = math.floor(w - tw - 32)
-    local ty = math.floor(h - th - 96)
-    local bar_h = 3
-    local bar_y = ty + th - bar_h
-
-    -- Barra de integridad del pedido estilo GTA VI (salud/resistencia) justo encima del temporizador
-    if Hud.cargo_hud_visible and CFG.ENABLE_CARGO_DAMAGE then
-        local ch = 30
-        local cy = ty - ch - 6
-        local pct_int = math.clamp(math.floor(Hud.cargo_hud_integrity + 0.5), 0, 100)
-        local pct_str = string.format("%d%%", pct_int)
-        local ok_pm, pm_w = pcall(vise.ui.measure_text, pct_str)
-        local pct_w = if ok_pm and type(pm_w) == "number" and pm_w > 0 then pm_w else (#pct_str * 8)
-
-        local cr, cg, cb = 0.24, 0.86, 0.72 -- verde/cian (>= 70%)
-        if Hud.cargo_hud_integrity < 35.0 then
-            cr, cg, cb = 0.98, 0.28, 0.28 -- rojo (< 35%)
-        elseif Hud.cargo_hud_integrity < 70.0 then
-            cr, cg, cb = 0.98, 0.74, 0.20 -- ámbar (35% - 69%)
-        end
-
-        vise.ui.draw_rect(tx, cy, tw, ch, 0.05, 0.06, 0.09, 0.72, 3.0)
-        vise.ui.draw_text(tx + 12, cy + 5, T("hud_cargo"), 0.76, 0.78, 0.82, 0.92)
-        vise.ui.draw_text(math.floor(tx + tw - 12 - pct_w), cy + 5, pct_str, cr, cg, cb, 0.98)
-
-        local inner_x = tx + 10
-        local inner_w = tw - 20
-        local c_bar_y = cy + ch - 7
-        local c_bar_h = 4
-        local c_frac = math.clamp(Hud.cargo_hud_integrity / 100.0, 0.0, 1.0)
-        local c_fill_w = math.floor(inner_w * c_frac + 0.5)
-        vise.ui.draw_rect(inner_x, c_bar_y, inner_w, c_bar_h, 1.0, 1.0, 1.0, 0.14, 1.0)
-        if c_fill_w > 0 then
-            vise.ui.draw_rect(inner_x, c_bar_y, c_fill_w, c_bar_h, cr, cg, cb, 0.96, 1.0)
-        end
-    end
-
-    local time_str = Hud.format_mmss(Hud.timer_hud_remaining_s)
-    local ok_m, measured_w = pcall(vise.ui.measure_text, time_str)
-    local time_w = if ok_m and type(measured_w) == "number" and measured_w > 0 then measured_w else (#time_str * 8)
-
-    local tr, tg, tb = 0.96, 0.97, 0.99
-    if Hud.timer_hud_remaining_s <= 25 then
-        tr, tg, tb = 1.0, 0.30, 0.30
-    elseif Hud.timer_hud_remaining_s <= 60 then
-        tr, tg, tb = 1.0, 0.78, 0.22
-    end
-
-    -- Fondo translúcido fino + etiqueta izquierda + reloj MM:SS alineado a la derecha
-    vise.ui.draw_rect(tx, ty, tw, th, 0.05, 0.06, 0.09, 0.72, 3.0)
-    vise.ui.draw_text(tx + 12, ty + 9, T("hud_time"), 0.76, 0.78, 0.82, 0.92)
-    vise.ui.draw_text(math.floor(tx + tw - 12 - time_w), ty + 9, time_str, tr, tg, tb, 1.0)
-
-    -- Barra de progreso fina (3 px) en la base: dorado (propina activa) -> blanco -> ámbar -> rojo
-    local frac = math.clamp(Hud.timer_hud_remaining_s / math.max(1, Hud.timer_hud_total_s), 0.0, 1.0)
-    local fill_w = math.floor(tw * frac + 0.5)
-    local br, bg, bb, ba = 0.90, 0.92, 0.96, 0.88
-    if Hud.timer_hud_remaining_s <= 25 then
-        br, bg, bb, ba = 0.98, 0.28, 0.28, 0.96
-    elseif Hud.timer_hud_remaining_s <= 60 then
-        br, bg, bb, ba = 0.98, 0.74, 0.20, 0.96
-    elseif Hud.timer_hud_tip_active then
-        br, bg, bb, ba = 0.96, 0.80, 0.26, 0.96
-    end
-    vise.ui.draw_rect(tx, bar_y, tw, bar_h, 1.0, 1.0, 1.0, 0.14, 0.0)
-    if fill_w > 0 then
-        vise.ui.draw_rect(tx, bar_y, fill_w, bar_h, br, bg, bb, ba, 0.0)
-    end
-end)
+function Hud.toggle_native_stats_menu()
+    Hud.ui_mod.toggle_native_stats_menu(Hud, GameUI, T, L10n, Prog, State)
+end
 
 -- ----------------------------------------------------------------------------
 -- Helpers de economía y entidades
@@ -2166,20 +1892,44 @@ end
 function Cargo.find_delivery_vehicle(ped: string, px: number, py: number, pz: number): string?
     local ok_cur, cur_veh = pcall(vise.native.call, "PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
     if ok_cur and Entity.is_entity_valid(cur_veh) then
-        return cur_veh :: string
+        local usable = State.world_mod.is_vehicle_usable_for_delivery(cur_veh)
+        if usable then
+            return cur_veh :: string
+        end
     end
-    if vise.native.resolve("PED::_GET_LAST_VEHICLE_PED_WAS_USING") ~= nil then
-        local ok_last, last_veh = pcall(vise.native.call, "PED::_GET_LAST_VEHICLE_PED_WAS_USING", "h->h", ped)
-        if ok_last and Entity.is_entity_valid(last_veh) then
-            local ok_c, vx, vy, vz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", last_veh, false)
-            if ok_c and type(vx) == "number" and WorldNav.dist3d(px, py, pz, vx, vy, vz) <= CFG.VEHICLE_SEARCH_RADIUS_M then
-                return last_veh :: string
+    -- Prioridad 1: vehículo de trabajo spawneado si sigue vivo/conducible y a <= 55 m
+    if Entity.is_entity_valid(State.work_vehicle) then
+        local wv = State.work_vehicle :: string
+        local usable = State.world_mod.is_vehicle_usable_for_delivery(wv)
+        if usable then
+            local ok_wc, wx, wy = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", wv, false)
+            if ok_wc and type(wx) == "number" and type(wy) == "number" then
+                if WorldNav.dist2d(px, py, wx, wy) <= CFG.WORK_VEHICLE_SEARCH_RADIUS_M then
+                    return wv
+                end
             end
         end
     end
+    -- Prioridad 2: último vehículo real usado por el jugador dentro de 24 m (descarta bicicletas/destruidos)
+    if vise.native.resolve("PED::_GET_LAST_VEHICLE_PED_WAS_USING") ~= nil then
+        local ok_last, last_veh = pcall(vise.native.call, "PED::_GET_LAST_VEHICLE_PED_WAS_USING", "h->h", ped)
+        if ok_last and Entity.is_entity_valid(last_veh) then
+            local usable = State.world_mod.is_vehicle_usable_for_delivery(last_veh)
+            if usable then
+                local ok_c, vx, vy, vz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", last_veh, false)
+                if ok_c and type(vx) == "number" and WorldNav.dist3d(px, py, pz, vx, vy, vz) <= CFG.VEHICLE_SEARCH_RADIUS_M then
+                    return last_veh :: string
+                end
+            end
+        end
+    end
+    -- Prioridad 3: vehículo cercano cualquiera dentro de 24 m (descarta bicicletas/destruidos)
     local nearest = WorldHelpers.get_nearest_vehicle({ px, py, pz }, CFG.VEHICLE_SEARCH_RADIUS_M)
     if Entity.is_entity_valid(nearest) then
-        return nearest
+        local usable = State.world_mod.is_vehicle_usable_for_delivery(nearest)
+        if usable then
+            return nearest
+        end
     end
     return nil
 end
@@ -2192,7 +1942,7 @@ function Entity.get_bone_index(entity: string, bone_name: string): number
     return -1
 end
 
--- Detecta si el vehículo es moto, scooter, bicicleta, quad o carece de maletero (`boot`/`trunk`)
+-- Detecta ÚNICAMENTE motos, bicicletas y quads (nunca furgonetas con puertas traseras dobles sin hueso boot/trunk)
 function Cargo.is_compact_open_vehicle(veh: string): boolean
     if not Entity.is_entity_valid(veh) or not vise.native.available() then
         return false
@@ -2215,6 +1965,17 @@ function Cargo.is_compact_open_vehicle(veh: string): boolean
         if ok_b3 and is_quad == true then
             return true
         end
+    end
+    return false
+end
+
+function Cargo.uses_rear_cargo_doors(veh: string): boolean
+    if not Entity.is_entity_valid(veh) or Cargo.is_compact_open_vehicle(veh) then
+        return false
+    end
+    local ok_cls, vclass = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_CLASS", "h->i32", veh)
+    if ok_cls and type(vclass) == "number" and (vclass == 12 or vclass == 20) then
+        return true
     end
     return Entity.get_bone_index(veh, "boot") < 0 and Entity.get_bone_index(veh, "trunk") < 0
 end
@@ -2250,15 +2011,32 @@ function Cargo.get_trunk_world_pos(veh: string): (boolean, number, number, numbe
             end
         end
     end
+    -- Offset trasero real (2.45 m detrás del centro): garantiza que el prompt quede detrás del portón/puertas
     local ok_off, ox, oy, oz = pcall(
         vise.native.call,
         "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS",
         "h,v3->v3",
         veh,
         0.0,
-        -2.25,
+        -2.45,
         0.25
     )
+    -- Para furgonetas con puertas traseras dobles (sin hueso boot/trunk), comprobar también door_dside_r / door_pside_r
+    -- siempre que su punto medio esté realmente en la zaga del vehículo (cerca del offset trasero -2.45 m).
+    if ok_off and type(ox) == "number" and type(oy) == "number" and type(oz) == "number" and Cargo.uses_rear_cargo_doors(veh) then
+        local dl = Entity.get_bone_index(veh, "door_dside_r")
+        local dr = Entity.get_bone_index(veh, "door_pside_r")
+        if dl >= 0 and dr >= 0 then
+            local ok1, lx, ly, lz = pcall(vise.native.call, "ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", veh, dl)
+            local ok2, rx, ry, rz = pcall(vise.native.call, "ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", "h,i32->v3", veh, dr)
+            if ok1 and ok2 and type(lx) == "number" and type(rx) == "number" then
+                local mx, my, mz = (lx + rx) * 0.5, (ly + ry) * 0.5, (lz + rz) * 0.5
+                if (mx ~= 0.0 or my ~= 0.0) and WorldNav.dist2d(mx, my, ox, oy) <= 1.35 then
+                    return true, mx, my, mz
+                end
+            end
+        end
+    end
     if ok_off and type(ox) == "number" and type(oy) == "number" and type(oz) == "number" then
         return true, ox, oy, oz
     end
@@ -2270,7 +2048,17 @@ function Cargo.is_trunk_open(veh: string): boolean
         return false
     end
     local ok, ratio = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_DOOR_ANGLE_RATIO", "h,i32->f32", veh, CFG.TRUNK_DOOR_INDEX)
-    return ok and type(ratio) == "number" and ratio > 0.25
+    if ok and type(ratio) == "number" and ratio > 0.25 then
+        return true
+    end
+    if Cargo.uses_rear_cargo_doors(veh) then
+        local ok2, r2 = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_DOOR_ANGLE_RATIO", "h,i32->f32", veh, 2)
+        local ok3, r3 = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_DOOR_ANGLE_RATIO", "h,i32->f32", veh, 3)
+        if (ok2 and type(r2) == "number" and r2 > 0.25) or (ok3 and type(r3) == "number" and r3 > 0.25) then
+            return true
+        end
+    end
+    return false
 end
 
 function Cargo.open_vehicle_trunk(veh: string)
@@ -2281,6 +2069,10 @@ function Cargo.open_vehicle_trunk(veh: string)
         pcall(vise.native.call, "VEHICLE::_SET_CARGO_COMPARTMENT_LOCKED", "h,b,i32->", veh, false, -1)
     end
     pcall(vise.native.call, "VEHICLE::SET_VEHICLE_DOOR_OPEN", "h,i32,b,b->", veh, CFG.TRUNK_DOOR_INDEX, false, false)
+    if Cargo.uses_rear_cargo_doors(veh) then
+        pcall(vise.native.call, "VEHICLE::SET_VEHICLE_DOOR_OPEN", "h,i32,b,b->", veh, 2, false, false)
+        pcall(vise.native.call, "VEHICLE::SET_VEHICLE_DOOR_OPEN", "h,i32,b,b->", veh, 3, false, false)
+    end
     if vise.native.resolve("VEHICLE::_SET_CARGO_COMPARTMENT_OPEN") ~= nil then
         pcall(vise.native.call, "VEHICLE::_SET_CARGO_COMPARTMENT_OPEN", "h,b,b,i32->", veh, true, false, -1)
     end
@@ -2291,6 +2083,10 @@ function Cargo.close_vehicle_trunk(veh: string)
         return
     end
     pcall(vise.native.call, "VEHICLE::SET_VEHICLE_DOOR_SHUT", "h,i32,b->", veh, CFG.TRUNK_DOOR_INDEX, false)
+    if Cargo.uses_rear_cargo_doors(veh) then
+        pcall(vise.native.call, "VEHICLE::SET_VEHICLE_DOOR_SHUT", "h,i32,b->", veh, 2, false)
+        pcall(vise.native.call, "VEHICLE::SET_VEHICLE_DOOR_SHUT", "h,i32,b->", veh, 3, false)
+    end
     if vise.native.resolve("VEHICLE::_SET_CARGO_COMPARTMENT_OPEN") ~= nil then
         pcall(vise.native.call, "VEHICLE::_SET_CARGO_COMPARTMENT_OPEN", "h,b,b,i32->", veh, false, false, -1)
     end
@@ -2482,15 +2278,17 @@ function Cargo.release_two_handed_carry(prop: any, ped: string?)
     end
 end
 
-function Cargo.stow_prop_in_trunk(prop: string, veh: string, item: OrderItem, ped: string?): boolean
+function Cargo.stow_prop_in_trunk(prop: string, veh: string, item: OrderItem, ped: string?, slot_offset_x: number?): boolean
     if not Entity.is_entity_valid(prop) or not Entity.is_entity_valid(veh) then
         return false
     end
     Cargo.release_two_handed_carry(prop, ped)
+    pcall(vise.native.call, "ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", prop, true, true)
     pcall(vise.native.call, "ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", prop, false, false, false)
 
     local compact = Cargo.is_compact_open_vehicle(veh)
-    local px = if compact then 0.0 else item.trunk_pos[1]
+    local off_x = slot_offset_x or 0.0
+    local px = (if compact then 0.0 else item.trunk_pos[1]) + (if compact then off_x * 0.45 else off_x)
     local py = if compact then -0.55 else item.trunk_pos[2]
     local pz = if compact then 0.35 else item.trunk_pos[3]
 
@@ -2543,12 +2341,18 @@ type ProgressionState = {
     completedDeliveries: number,
     reputation: number,
     streak: number,
+    bestStreak: number,
+    perfectDeliveries: number,
+    totalEarnings: number,
 }
 
 Prog.progression = {
     completedDeliveries = 0,
     reputation = 0,
     streak = 0,
+    bestStreak = 0,
+    perfectDeliveries = 0,
+    totalEarnings = 0,
 }
 
 Prog.progression_storage_mode = "session_memory"
@@ -2577,6 +2381,10 @@ function Prog.load_progression()
             Prog.progression.completedDeliveries = Prog.load_stored_nonneg_int(CFG.PROGRESSION_KEY_COMPLETED)
             Prog.progression.reputation = Prog.load_stored_nonneg_int(CFG.PROGRESSION_KEY_REPUTATION)
             Prog.progression.streak = Prog.load_stored_nonneg_int(CFG.PROGRESSION_KEY_STREAK)
+            local loaded_best = Prog.load_stored_nonneg_int(CFG.PROGRESSION_KEY_BEST_STREAK)
+            Prog.progression.bestStreak = math.max(loaded_best, Prog.progression.streak)
+            Prog.progression.perfectDeliveries = Prog.load_stored_nonneg_int(CFG.PROGRESSION_KEY_PERFECT)
+            Prog.progression.totalEarnings = Prog.load_stored_nonneg_int(CFG.PROGRESSION_KEY_TOTAL_EARNINGS)
         end)
         if ok then
             Prog.progression_storage_mode = "vise.storage"
@@ -2595,6 +2403,9 @@ function Prog.save_progression()
         vise.storage.set(CFG.PROGRESSION_KEY_COMPLETED, Prog.progression.completedDeliveries)
         vise.storage.set(CFG.PROGRESSION_KEY_REPUTATION, Prog.progression.reputation)
         vise.storage.set(CFG.PROGRESSION_KEY_STREAK, Prog.progression.streak)
+        vise.storage.set(CFG.PROGRESSION_KEY_BEST_STREAK, Prog.progression.bestStreak)
+        vise.storage.set(CFG.PROGRESSION_KEY_PERFECT, Prog.progression.perfectDeliveries)
+        vise.storage.set(CFG.PROGRESSION_KEY_TOTAL_EARNINGS, Prog.progression.totalEarnings)
     end)
     Prog.progression_storage_mode = if ok then "vise.storage" else "session_memory"
 end
@@ -2614,6 +2425,18 @@ function Prog.get_current_rank(): DeliveryRank
         return Data.DELIVERY_RANKS[1]
     end
     return Prog.get_rank_for_deliveries(Prog.progression.completedDeliveries)
+end
+
+function Prog.get_next_rank(cur_rank: DeliveryRank): DeliveryRank?
+    local next_best: DeliveryRank? = nil
+    for _, rank in ipairs(Data.DELIVERY_RANKS) do
+        if rank.minDeliveries > cur_rank.minDeliveries then
+            if next_best == nil or rank.minDeliveries < next_best.minDeliveries then
+                next_best = rank
+            end
+        end
+    end
+    return next_best
 end
 
 function Prog.get_streak_bonus_pct(streak_val: number): number
@@ -3125,6 +2948,18 @@ function Blips.ensure_custom_blip_styles()
     if ok_d and type(st_d) == "number" and st_d ~= 0 then
         Blips.dropoff_style_hash = st_d
     end
+
+    -- 5. Vehículo de reparto (icono gris/blanco nativo siempre visible en minimapa cuando el jugador va a pie)
+    local ok_w, st_w = pcall(GameUI.map.style, "food_delivery_work_veh", {
+        parent = CFG.BLIP_STYLE_STORE,
+        sprite = State.world_mod.SPRITE_VEHICLE_CAR,
+        sprite_color = 0xD8DCE2,
+        frame_color = 0x3A404A,
+        size = 0.90,
+    })
+    if ok_w and type(st_w) == "number" and st_w ~= 0 then
+        Blips.work_veh_style_hash = st_w
+    end
 end
 
 function Blips.create_map_blip(
@@ -3305,6 +3140,121 @@ function Blips.clear_delivery_blip()
     Blips.blips:cleanup()
 end
 
+function Blips.clear_secondary_delivery_blip()
+    if Blips.secondary_delivery_blip_id ~= nil then
+        local old_id = Blips.secondary_delivery_blip_id
+        Blips.secondary_delivery_blip_id = nil
+        GameUI.remove_blip(old_id)
+        Blips.blips:remove_blip(old_id)
+    end
+end
+
+function Blips.set_secondary_delivery_blip(dest: MapPoint)
+    Blips.clear_secondary_delivery_blip()
+    Blips.ensure_custom_blip_styles()
+    local id = Blips.create_map_blip(
+        dest.x,
+        dest.y,
+        dest.z,
+        Blips.dropoff_style_hash,
+        CFG.BLIP_STYLE_STORE,
+        CFG.SPRITE_HOUSE,
+        CFG.COLOR_YELLOW,
+        0.78,
+        T("blip_next_delivery")
+    )
+    if id ~= nil then
+        Blips.secondary_delivery_blip_id = id
+    end
+end
+
+Blips.work_veh_blip_pos = nil
+Blips.work_veh_sync_timer = 0.0
+
+function Blips.clear_work_vehicle_blip()
+    Blips.work_veh_blip_pos = nil
+    if Blips.work_vehicle_blip_id ~= nil then
+        local old_id = Blips.work_vehicle_blip_id
+        Blips.work_vehicle_blip_id = nil
+        -- Nunca registrar ni borrar en `Blips.blips` para que clear_delivery/package/next_pickup jamás lo borren
+        GameUI.remove_blip(old_id)
+        if vise.native.available() then
+            local b = buffer.create(4)
+            buffer.writei32(b, 0, old_id)
+            pcall(vise.native.call, "MAP::REMOVE_BLIP", "buf->", b)
+        end
+    end
+end
+
+function Blips.set_work_vehicle_blip(veh: string, _is_scooter: boolean)
+    Blips.clear_work_vehicle_blip()
+    if not Entity.is_entity_valid(veh) or not vise.native.available() then
+        return
+    end
+    local ok_c, vx, vy, vz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, false)
+    if not ok_c or type(vx) ~= "number" or type(vy) ~= "number" or type(vz) ~= "number" then
+        return
+    end
+    Blips.ensure_custom_blip_styles()
+    -- Usa el mismo pipeline `create_map_blip` 100 % verificado en 1.0.2.1 (estilo `food_delivery_work_veh` + BLIP_STYLE_STORE)
+    local id = Blips.create_map_blip(
+        vx,
+        vy,
+        vz,
+        Blips.work_veh_style_hash,
+        CFG.BLIP_STYLE_STORE,
+        State.world_mod.SPRITE_VEHICLE_CAR,
+        State.world_mod.COLOR_GREY,
+        0.90,
+        T("blip_work_vehicle")
+    )
+    if id ~= nil then
+        Blips.work_vehicle_blip_id = id
+        Blips.work_veh_blip_pos = { vx, vy, vz }
+    end
+end
+
+-- Mantiene el blip gris del vehículo de trabajo SIEMPRE visible en el minimapa cuando el jugador va a pie,
+-- y lo oculta mientras conduce dentro de la propia furgoneta.
+function Blips.sync_work_vehicle_blip(veh: any, dt: number)
+    if not Entity.is_entity_valid(veh) then
+        Blips.clear_work_vehicle_blip()
+        return
+    end
+    local v = veh :: string
+    local ped = Entity.get_player_ped()
+    local in_work_veh = false
+    if ped ~= nil then
+        local ok_v, cur_v = pcall(vise.native.call, "PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+        in_work_veh = ok_v and cur_v == v
+    end
+    if in_work_veh then
+        if Blips.work_vehicle_blip_id ~= nil then
+            Blips.clear_work_vehicle_blip()
+        end
+        return
+    end
+
+    Blips.work_veh_sync_timer += dt
+    if Blips.work_vehicle_blip_id ~= nil and Blips.work_veh_sync_timer < 0.35 then
+        return
+    end
+    Blips.work_veh_sync_timer = 0.0
+
+    if Blips.work_vehicle_blip_id == nil or not Blips.is_blip_alive(Blips.work_vehicle_blip_id) then
+        Blips.set_work_vehicle_blip(v, false)
+        return
+    end
+    local ok_c, vx, vy, vz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", v, false)
+    if ok_c and type(vx) == "number" and type(vy) == "number" and type(vz) == "number" then
+        local prev = Blips.work_veh_blip_pos
+        if prev == nil or WorldNav.dist2d(prev[1], prev[2], vx, vy) >= 0.5 or math.abs(prev[3] - vz) >= 0.5 then
+            pcall(vise.native.call, "MAP::SET_BLIP_COORDS", "i32,v3->b", Blips.work_vehicle_blip_id, vx, vy, vz)
+            Blips.work_veh_blip_pos = { vx, vy, vz }
+        end
+    end
+end
+
 function Blips.set_delivery_blip(dest: MapPoint)
     Blips.clear_delivery_blip()
     Blips.ensure_custom_blip_styles()
@@ -3409,6 +3359,7 @@ end
 State.shift_deliveries = 0
 State.shift_earnings = 0
 State.order_generation = 0
+State.last_input_device = "pad" -- "pad" | "kb" (detectado automáticamente al usar mando o teclado)
 State.pending_pickup_point = nil
 State.pending_close_veh = nil
 State.pending_close_timer = 0.0
@@ -3418,6 +3369,221 @@ State.active_dest_ref = nil
 State.active_prop_ref = nil
 State.active_item_ref = nil
 State.active_customer_ped = nil
+State.active_route_info = nil -- { stop_index, total_stops, modifier, env_pct, env_key }
+State.env_poll_timer = 999.0 -- forzar lectura inmediata al arrancar
+State.env_snapshot = { hour = 12, rain_level = 0.0, weather_hash = 0, is_night = false, weather_kind = "clear", bonus_pct = 0.0, bonus_key = "none" }
+State.work_vehicle = nil
+State.work_vehicle_is_scooter = false
+State.work_vehicle_spawn_task = nil
+State.work_vehicle_pending_cleanup = false
+State.work_vehicle_model = nil
+State.shift_fresh_from_idle = false
+
+function Job.tick_environment(dt: number)
+    if not CFG.ENABLE_ENV_BONUS then
+        Hud.env_bonus_label = nil
+        return
+    end
+    State.env_poll_timer += dt
+    if State.env_poll_timer < CFG.ENV_POLL_INTERVAL_S then
+        return
+    end
+    State.env_poll_timer = 0.0
+    local snap = State.world_mod.poll_environment(CFG)
+    State.env_snapshot = snap
+    -- Mantener el mayor bonus ambiental visto durante el pedido activo
+    local eff_pct = snap.bonus_pct
+    local eff_key = snap.bonus_key
+    if State.active_route_info ~= nil and (State.active_route_info.env_pct or 0.0) > eff_pct then
+        eff_pct = State.active_route_info.env_pct
+        eff_key = State.active_route_info.env_key or eff_key
+    elseif State.active_route_info ~= nil and eff_pct > (State.active_route_info.env_pct or 0.0) then
+        State.active_route_info.env_pct = eff_pct
+        State.active_route_info.env_key = eff_key
+    end
+    Hud.env_bonus_label = State.world_mod.format_env_badge(T, eff_key, eff_pct)
+end
+
+function Job.cleanup_work_vehicle(force_unload: boolean)
+    Blips.clear_work_vehicle_blip()
+    if State.work_vehicle_spawn_task ~= nil then
+        pcall(function()
+            State.work_vehicle_spawn_task:release()
+        end)
+        State.work_vehicle_spawn_task = nil
+    end
+    local veh = State.work_vehicle
+    if veh == nil or not Entity.is_entity_valid(veh) then
+        State.work_vehicle = nil
+        State.work_vehicle_pending_cleanup = false
+        State.work_vehicle_model = nil
+        return
+    end
+    if force_unload then
+        State.world_mod.delete_or_release_vehicle(veh, true)
+        State.work_vehicle = nil
+        State.work_vehicle_pending_cleanup = false
+        State.work_vehicle_model = nil
+        return
+    end
+    -- No borrar nunca el vehículo si el jugador está sentado dentro: diferir hasta que baje y se aleje > 12 m
+    local ped = Entity.get_player_ped()
+    if ped ~= nil then
+        local ok_v, cur_v = pcall(vise.native.call, "PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+        if ok_v and cur_v == veh then
+            State.work_vehicle_pending_cleanup = true
+            return
+        end
+    end
+    State.world_mod.delete_or_release_vehicle(veh, false)
+    State.work_vehicle = nil
+    State.work_vehicle_pending_cleanup = false
+    State.work_vehicle_model = nil
+end
+
+function Job.maybe_spawn_work_vehicle(origin: any, is_double: boolean, is_vip: boolean)
+    if not CFG.ENABLE_WORK_VEHICLE or State.work_vehicle_spawn_task ~= nil then
+        return
+    end
+    local ped = Entity.get_player_ped()
+    local ok_p, px, py, pz = WorldNav.player_coords()
+    if ped == nil or not ok_p or Entity.is_player_in_any_vehicle(ped) then
+        return
+    end
+
+    -- Si ya existía un vehículo de trabajo previo, comprobar si sigue conducible y cerca (<= 50 m);
+    -- si fue destruido o abandonado lejos (> 50 m), limpiarlo y permitir spawnear uno nuevo.
+    if State.work_vehicle ~= nil then
+        local usable, reason = State.world_mod.is_vehicle_usable_for_delivery(State.work_vehicle)
+        local too_far = false
+        if usable then
+            local ok_wc, wx, wy = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", State.work_vehicle, false)
+            if ok_wc and type(wx) == "number" and type(wy) == "number" then
+                too_far = WorldNav.dist2d(px, py, wx, wy) > CFG.WORK_VEHICLE_ABANDON_DIST_M
+            else
+                too_far = true
+            end
+        end
+        if usable and not too_far then
+            if Blips.work_vehicle_blip_id == nil then
+                Blips.set_work_vehicle_blip(State.work_vehicle, false)
+            end
+            return
+        end
+        vise.log(string.format(
+            "[food_delivery] Vehículo trabajo previo descartado (usable=%s, reason=%s, too_far=%s); limpiando para spawnear uno nuevo.",
+            tostring(usable),
+            tostring(reason),
+            tostring(too_far)
+        ))
+        Job.cleanup_work_vehicle(false)
+    end
+
+    local ox = if origin ~= nil then origin.x else px
+    local oy = if origin ~= nil then origin.y else py
+    local has_own, own_v = State.world_mod.has_player_vehicle_nearby(ped, ox, oy, CFG)
+    if has_own then
+        vise.log(string.format("[food_delivery] Vehículo trabajo omitido: último vehículo apto del jugador ya cerca (%s).", tostring(own_v ~= nil)))
+        return
+    end
+    local model_name, is_scooter = State.world_mod.choose_work_vehicle_model(CFG, Data, is_double, is_vip)
+    if model_name == nil then
+        vise.log("[food_delivery] Vehículo trabajo omitido: ningún modelo de 4 ruedas validado por STREAMING::IS_MODEL_VALID.")
+        return
+    end
+    local ok_spot, sx, sy, sz, hdg, src = State.world_mod.find_parking_spot(origin, Data.CUSTOM_PARKING_COORDS, px, py, pz)
+    if not ok_spot then
+        vise.log("[food_delivery] Vehículo trabajo omitido: no se halló sitio despejado junto al local (" .. src .. ").")
+        return
+    end
+    local task = ViseHelpers.spawn_vehicle_tracked(model_name, sx, sy, sz + 0.15, hdg, 7.0)
+    if task ~= nil then
+        State.work_vehicle_spawn_task = task
+        State.work_vehicle_is_scooter = is_scooter
+        State.work_vehicle_model = model_name
+        State.work_vehicle_pending_cleanup = false
+        vise.log(string.format(
+            "[food_delivery] Vehículo trabajo en cola: model=%s (4_ruedas) en (%.2f, %.2f, %.2f) hdg=%.2f src=%s",
+            model_name,
+            sx, sy, sz, hdg, src
+        ))
+    else
+        vise.log("[food_delivery] Aviso: ViseHelpers.spawn_vehicle_tracked devolvió nil para model=" .. tostring(model_name))
+    end
+end
+
+function Job.tick_work_vehicle(dt: number)
+    -- Completar spawn asíncrono del vehículo de reparto
+    if State.work_vehicle_spawn_task ~= nil then
+        local status, ent = State.work_vehicle_spawn_task:poll(dt)
+        if status ~= "pending" then
+            State.work_vehicle_spawn_task = nil
+            if status == "ready" and ent ~= nil and Entity.is_entity_valid(ent) then
+                State.work_vehicle = ent
+                State.world_mod.configure_spawned_work_vehicle(ent)
+                Blips.set_work_vehicle_blip(ent, State.work_vehicle_is_scooter)
+                Hud.show_native_toast(T("toast_work_veh_title"), T("toast_work_veh_body"), 4.5)
+                vise.log(string.format("[food_delivery] Vehículo trabajo listo: model=%s blip=%s", tostring(State.work_vehicle_model), tostring(Blips.work_vehicle_blip_id)))
+            else
+                vise.log("[food_delivery] Vehículo trabajo terminó con estado: " .. tostring(status))
+            end
+        end
+    end
+
+    -- Mantener/refrescar el blip gris del vehículo de trabajo siempre que el jugador vaya a pie
+    if State.work_vehicle ~= nil and not State.work_vehicle_pending_cleanup then
+        Blips.sync_work_vehicle_blip(State.work_vehicle, dt)
+    end
+
+    -- Limpieza diferida si el jugador seguía sentado dentro al terminar el turno
+    if State.work_vehicle_pending_cleanup and State.work_vehicle ~= nil then
+        local veh = State.work_vehicle
+        if not Entity.is_entity_valid(veh) then
+            State.work_vehicle = nil
+            State.work_vehicle_pending_cleanup = false
+            return
+        end
+        local ped = Entity.get_player_ped()
+        local inside = false
+        if ped ~= nil then
+            local ok_v, cur_v = pcall(vise.native.call, "PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+            inside = ok_v and cur_v == veh
+        end
+        if not inside then
+            local ok_p, px, py = WorldNav.player_coords()
+            local ok_vc, vx, vy = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, false)
+            if not ok_p or not ok_vc or Entity.dist_2d_xy(px, py, vx, vy) > 12.0 then
+                State.world_mod.delete_or_release_vehicle(veh, false)
+                State.work_vehicle = nil
+                State.work_vehicle_pending_cleanup = false
+                State.work_vehicle_model = nil
+            end
+        end
+    end
+end
+
+function Job.cleanup_all_stop_props(ctx: MissionFlow.FlowContext)
+    if ctx.data.stops ~= nil then
+        for _, st in ipairs(ctx.data.stops) do
+            if st.spawn_task ~= nil then
+                pcall(function() st.spawn_task:release() end)
+                st.spawn_task = nil
+            end
+            if st.prop ~= nil then
+                Entity.delete_object_safe(st.prop)
+                st.prop = nil
+            end
+        end
+    end
+    if ctx.data.spawn_task ~= nil then
+        pcall(function() ctx.data.spawn_task:release() end)
+        ctx.data.spawn_task = nil
+    end
+    if ctx.data.prop ~= nil then
+        Entity.delete_object_safe(ctx.data.prop)
+        ctx.data.prop = nil
+    end
+end
 
 
 -- ============================================================================
@@ -3428,717 +3594,14 @@ State.active_customer_ped = nil
 -- Declaración adelantada de `job` para que `maybe_spawn_customer_npc` nunca lea `job == nil`
 local job: any = nil
 
-type CustomerSpawnState = {
-    stage: "request_model" | "spawning" | "done",
-    model_label: string,
-    hash64: string,
-    retry_index: number,
-    sx: number,
-    sy: number,
-    sz: number,
-    heading: number,
-    elapsed_s: number,
-    gen: number,
-    req_id: number,
-    task: any,
-}
-
-Customer.observed_customer_hashes = {}
-Customer.observed_customer_set = {}
-Customer.ped_harvest_timer = 0.0
-
-function Customer.register_verified_customer_hash(hash64: string)
-    if #hash64 <= 2 or Customer.observed_customer_set[hash64] then
-        return
-    end
-    if #Customer.observed_customer_hashes >= 24 then
-        return
-    end
-    Customer.observed_customer_set[hash64] = true
-    table.insert(Customer.observed_customer_hashes, hash64)
-end
-
-for _, h in ipairs(Data.VERIFIED_GTA6_CUSTOMER_HASHES) do
-    Customer.register_verified_customer_hash(h)
-end
-
-function Customer.release_model_hash_safe(hash64: string?)
-    if type(hash64) ~= "string" or #hash64 == 0 or not vise.native.available() then
-        return
-    end
-    pcall(vise.native.call, "STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", hash64)
-end
-
-function Customer.is_model_hash_valid(hash64: string?): boolean
-    if type(hash64) ~= "string" or #hash64 == 0 or not vise.native.available() then
-        return false
-    end
-    local ok, valid = pcall(vise.native.call, "STREAMING::IS_MODEL_VALID", "u64->b", hash64)
-    return ok and valid == true
-end
-
--- Recolecta pasivamente hashes 64-bit reales de civiles humanos de Leonida mientras juegas
-function Customer.harvest_nearby_human_ped_model(dt: number)
-    Customer.ped_harvest_timer += dt
-    if Customer.ped_harvest_timer < 2.0 or not vise.native.available() then
-        return
-    end
-    Customer.ped_harvest_timer = 0.0
-    local player_ped = Entity.get_player_ped()
-    local ok_p, px, py, pz = WorldNav.player_coords()
-    if player_ped == nil or not ok_p then
-        return
-    end
-    local near_ped = WorldHelpers.get_nearest_ped({ px, py, pz }, 65.0, player_ped)
-    if near_ped ~= nil and Entity.is_entity_valid(near_ped) then
-        local ok_h, is_human = pcall(vise.native.call, "PED::IS_PED_HUMAN", "h->b", near_ped)
-        local ok_d, is_dead = pcall(vise.native.call, "ENTITY::IS_ENTITY_DEAD", "h,b->b", near_ped, false)
-        if ok_h and is_human == true and not (ok_d and is_dead == true) then
-            local ok_m, model_hex = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", near_ped)
-            if ok_m and type(model_hex) == "string" and #model_hex > 2 and Customer.is_model_hash_valid(model_hex) then
-                Customer.register_verified_customer_hash(model_hex)
-            end
-        end
-    end
-end
-
-function Entity.format_handle_hex(handle: any): string
-    if type(handle) ~= "string" or #handle == 0 then
-        return "nil/0"
-    end
-    local len = math.min(8, #handle)
-    local out = "0x"
-    for i = 1, len do
-        out ..= string.format("%02X", string.byte(handle, i))
-    end
-    return out
-end
-
-function Customer.choose_valid_customer_model(px: number, py: number, pz: number): (string, string)
-    local player_ped = Entity.get_player_ped()
-
-    -- 1. Prioridad: modelo de un civil humano vivo ya cargado cerca (carga en ~0.05 s, 100 % GTA VI)
-    if player_ped ~= nil and vise.native.available() then
-        local near_ped = WorldHelpers.get_nearest_ped({ px, py, pz }, 95.0, player_ped)
-        if near_ped ~= nil and Entity.is_entity_valid(near_ped) then
-            local ok_h, is_human = pcall(vise.native.call, "PED::IS_PED_HUMAN", "h->b", near_ped)
-            local ok_d, is_dead = pcall(vise.native.call, "ENTITY::IS_ENTITY_DEAD", "h,b->b", near_ped, false)
-            if ok_h and is_human == true and not (ok_d and is_dead == true) then
-                local ok_m, model_hex = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", near_ped)
-                if ok_m and type(model_hex) == "string" and #model_hex > 2 and Customer.is_model_hash_valid(model_hex) then
-                    Customer.register_verified_customer_hash(model_hex)
-                    return "civil_zona(" .. model_hex .. ")", model_hex
-                end
-            end
-        end
-    end
-
-    -- 2. Pool de hashes 100 % reales de civiles de GTA VI observados en Leonida (incluye 0x69BE63292F881387)
-    local valid_pool: { string } = {}
-    for _, h in ipairs(Customer.observed_customer_hashes) do
-        if Customer.is_model_hash_valid(h) then
-            table.insert(valid_pool, h)
-        end
-    end
-    if #valid_pool > 0 then
-        local chosen = valid_pool[math.random(1, #valid_pool)]
-        return "civil_gta6(" .. chosen .. ")", chosen
-    end
-
-    -- 3. Respaldo fijo verificado en GTA VI 1.0.2.1 (`0x69BE63292F881387`)
-    return "civil_fallback(" .. CFG.CUSTOMER_FALLBACK_HASH .. ")", CFG.CUSTOMER_FALLBACK_HASH
-end
-
-function Customer.cleanup_customer_spawn_state(ctx: MissionFlow.FlowContext)
-    local st: CustomerSpawnState? = ctx.data.customer_spawn
-    if st == nil then
-        return
-    end
-    if st.task ~= nil then
-        pcall(function()
-            st.task:release()
-        end)
-        st.task = nil
-    end
-    if st.stage ~= "done" then
-        Customer.release_model_hash_safe(st.hash64)
-    end
-    st.stage = "done"
-    ctx.data.customer_spawn = nil
-end
-
-function Customer.delete_customer_ped_safe(cped: any)
-    if cped == State.active_customer_ped then
-        State.active_customer_ped = nil
-    end
-    if not Entity.is_entity_valid(cped) then
-        return
-    end
-    local h = cped :: string
-    NpcDirector.clear_tasks(h, true)
-    local buf = buffer.create(16)
-    buffer.writestring(buf, 0, h, 16)
-    local ok_del = pcall(vise.native.call, "PED::DELETE_PED", "buf->", buf)
-    if not ok_del or Entity.is_entity_valid(h) then
-        local b2 = buffer.create(16)
-        buffer.writestring(b2, 0, h, 16)
-        pcall(vise.native.call, "ENTITY::SET_PED_AS_NO_LONGER_NEEDED", "buf->", b2)
-        local b3 = buffer.create(16)
-        buffer.writestring(b3, 0, h, 16)
-        pcall(vise.native.call, "ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", b3)
-    end
-end
-
-function Customer.configure_customer_waiting(cped: string, look_x: number, look_y: number, look_z: number)
-    if not Entity.is_entity_valid(cped) then
-        return
-    end
-    -- Visibilidad, entidad de misión y comportamiento pacífico/no hostil
-    pcall(vise.native.call, "ENTITY::SET_ENTITY_VISIBLE", "h,b,b->", cped, true, false)
-    pcall(vise.native.call, "ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", cped, true, true)
-    pcall(vise.native.call, "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", cped, true)
-    pcall(vise.native.call, "PED::SET_PED_FLEE_ATTRIBUTES", "h,i32,b->", cped, 0, false)
-    pcall(vise.native.call, "PED::SET_PED_COMBAT_ATTRIBUTES", "h,i32,b->", cped, 17, true)
-    pcall(vise.native.call, "ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", cped, true)
-    pcall(vise.native.call, "TASK::TASK_TURN_PED_TO_FACE_COORD", "h,v3,i32->", cped, look_x, look_y, look_z, 2500)
-    NpcDirector.set_scenario(cped, CFG.CUSTOMER_SCENARIO_WAIT, {
-        duration_ms = -1,
-        play_enter_anim = false,
-        keep_blocking = true,
-    })
-end
-
--- Construye el struct T2540 (`audSpeechParams`, 96 bytes) verificado en GTA VI 1.0.2.1
--- para `AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE` ("h,buf->b"):
---   +0x00..0x07: cabecera de objeto (0)
---   +0x08..0x0F: f_0 puntero de string (0 al usar hash en f_8)
---   +0x10 (u32): f_8 speechContextHash
---   +0x14 (u32): f_c voiceNameHash (0 = voz ambiental propia del modelo del NPC)
---   +0x18 (i32): f_10 variationNumber (0 = variación aleatoria)
---   +0x1C (u32): f_14 speechParamsHash (`SPEECH_PARAMS_FORCE` / `SPEECH_PARAMS_STANDARD`)
---   +0x20 (u32): f_18 = 1 | +0x24 (u32): f_1c = 0 | +0x28 (u32): f_20 = 2 (valores de `smuggler.c`)
---   +0x2C..0x3B: f_24 handle de 16 bytes del ped oyente (jugador)
---   +0x44 (u8):  f_3c = 0 | +0x45 (u8): f_3d = 1 (audible y subtítulos nativos del motor)
-function Customer.build_ambient_speech_params_buf(
-    context_hash: number,
-    speech_params_hash: number,
-    listener_ped: any
-): buffer
-    local buf = buffer.create(0x60)
-    buffer.writeu32(buf, 0x10, context_hash)
-    buffer.writeu32(buf, 0x14, 0)
-    buffer.writei32(buf, 0x18, 0)
-    buffer.writeu32(buf, 0x1C, speech_params_hash)
-    buffer.writeu32(buf, 0x20, 1)
-    buffer.writeu32(buf, 0x24, 0)
-    buffer.writeu32(buf, 0x28, 2)
-    if type(listener_ped) == "string" and #listener_ped == 16 then
-        buffer.writestring(buf, 0x2C, listener_ped, 16)
-    end
-    buffer.writeu8(buf, 0x44, 0)
-    buffer.writeu8(buf, 0x45, 1)
-    return buf
-end
-
--- Reproduce una línea de diálogo ambiental nativa en la voz real del NPC cliente.
--- Prioriza el primer contexto que `AUDIO::DOES_CONTEXT_EXIST_FOR_THIS_PED` confirme para ese ped,
--- y cae a los contextos registrados del nivel de entrega si ninguno reporta coincidencia previa.
-function Customer.play_customer_ambient_speech(cped: any, delivery_tier: string): (boolean, string, boolean, boolean, number, boolean)
-    if not Entity.is_entity_valid(cped) then
-        return false, "none", false, false, 0, false
-    end
-
-    local h = cped :: string
-    local ok_v, raw_voice = pcall(vise.native.call, "AUDIO::GET_AMBIENT_VOICE_NAME_HASH", "h->u32", h)
-    local voice_hash = if ok_v and type(raw_voice) == "number" then raw_voice else 0
-
-    local ok_p, player_ped = pcall(vise.native.call, "PLAYER::PLAYER_PED_ID", "->h")
-    local listener = if ok_p and Entity.is_entity_valid(player_ped) then player_ped else nil
-
-    local base_list = Data.CUSTOMER_SPEECH_CONTEXTS_NORMAL
-    if delivery_tier == "fast" then
-        base_list = Data.CUSTOMER_SPEECH_CONTEXTS_FAST
-    elseif delivery_tier == "barely" then
-        base_list = Data.CUSTOMER_SPEECH_CONTEXTS_BARELY
-    end
-
-    -- Ordenar: primero los contextos confirmados para este ped concreto, luego el resto como respaldo
-    local ordered: { { name: string, hash: number, ped_match: boolean } } = {}
-    local fallback: { { name: string, hash: number, ped_match: boolean } } = {}
-    for _, ctx_name in ipairs(base_list) do
-        local ctx_hash = vise.joaat(ctx_name)
-        local ok_ex, exists = pcall(vise.native.call, "AUDIO::DOES_CONTEXT_EXIST_FOR_THIS_PED", "h,u32,b->b", h, ctx_hash, false)
-        if ok_ex and exists == true then
-            table.insert(ordered, { name = ctx_name, hash = ctx_hash, ped_match = true })
-        else
-            table.insert(fallback, { name = ctx_name, hash = ctx_hash, ped_match = false })
-        end
-    end
-    for _, entry in ipairs(fallback) do
-        table.insert(ordered, entry)
-    end
-
-    local last_ctx = if #ordered > 0 then ordered[1].name else "GENERIC_THANKS"
-    local last_ok = false
-    local last_match = false
-    for idx, entry in ipairs(ordered) do
-        last_ctx = entry.name
-        last_match = entry.ped_match
-        local params_buf = Customer.build_ambient_speech_params_buf(entry.hash, CFG.SPEECH_PARAMS_FORCE_HASH, listener)
-        local ok_play, played = pcall(vise.native.call, "AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE", "h,buf->b", h, params_buf)
-        last_ok = ok_play
-        if ok_play and played == true then
-            return true, entry.name, true, true, voice_hash, entry.ped_match
-        end
-        if idx == 1 then
-            local std_buf = Customer.build_ambient_speech_params_buf(entry.hash, CFG.SPEECH_PARAMS_STANDARD_HASH, listener)
-            local ok_std, played_std = pcall(vise.native.call, "AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE", "h,buf->b", h, std_buf)
-            last_ok = last_ok or ok_std
-            if ok_std and played_std == true then
-                return true, entry.name, true, true, voice_hash, entry.ped_match
-            end
-        end
-    end
-
-    return true, last_ctx, last_ok, false, voice_hash, last_match
-end
-
-function Customer.release_customer_walk_away(cped: any)
-    if cped == State.active_customer_ped then
-        State.active_customer_ped = nil
-    end
-    if Entity.is_entity_valid(cped) then
-        local h = cped :: string
-        pcall(vise.native.call, "ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", h, false)
-        pcall(vise.native.call, "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, false)
-        NpcDirector.clear_tasks(h, false)
-        NpcDirector.set_ambient_wander(h, { radius = 12.0, keep_blocking = false })
-        local b1 = buffer.create(16)
-        buffer.writestring(b1, 0, h, 16)
-        pcall(vise.native.call, "ENTITY::SET_PED_AS_NO_LONGER_NEEDED", "buf->", b1)
-        local b2 = buffer.create(16)
-        buffer.writestring(b2, 0, h, 16)
-        pcall(vise.native.call, "ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", b2)
-    end
-    -- Liberar en NpcDirector para que el cliente pueda alejarse caminando en vez de borrarse de golpe
-    Customer.cast:cleanup("release")
-end
-
--- Spawnea y actualiza la carga del NPC cliente al entrar en <= 60.0 m (2D) del destino:
---   1. Elige un modelo humano válido (civil cercano ya cargado o `a_m_y_skater_01`).
---   2. Pide `STREAMING::REQUEST_MODEL` y espera a `STREAMING::HAS_MODEL_LOADED`.
---   3. Calcula altura Z segura (suelo exacto + 0.15 m, o max(dest.z, pz) + 0.20 m si falla).
---   4. Crea el ped con `ViseHelpers.create_ped_tracked` y lo orienta mirando al jugador.
-function Customer.maybe_spawn_customer_npc(ctx: MissionFlow.FlowContext, px: number, py: number, pz: number, dt_s: number)
-    if not CFG.ENABLE_CUSTOMER_NPC or not vise.native.available() then
-        return
-    end
-    if Entity.is_entity_valid(ctx.data.customerPed) then
-        return
-    end
-
-    local dest: MapPoint = ctx.data.dest
-    local dist_to_dest = Entity.dist_2d_xy(px, py, dest.x, dest.y)
-
-    -- Paso 1: iniciar petición de modelo al entrar en <= 60.0 m (2D)
-    if ctx.data.customer_spawn == nil then
-        if ctx.data.customer_spawn_started or dist_to_dest > CFG.CUSTOMER_SPAWN_RADIUS_M then
-            return
-        end
-        ctx.data.customer_spawn_started = true
-
-        -- Posición junto al punto de entrega (ligeramente a un lado hacia el jugador para ser bien visible)
-        local vx = px - dest.x
-        local vy = py - dest.y
-        local d = math.sqrt(vx * vx + vy * vy)
-        local sx = dest.x + (if d > 0.5 then (vx / d) * 1.1 else 0.8)
-        local sy = dest.y + (if d > 0.5 then (vy / d) * 1.1 else 0.0)
-
-        -- Altura Z segura: si GetGroundZ falla, usar max(dest.z, pz) + 0.20 para no nacer bajo el mapa
-        local ref_z = math.max(dest.z, pz)
-        local gz, exact_ground = WorldNav.resolve_ground_z(sx, sy, ref_z + 2.0, ref_z, {
-            request_collision = true,
-            probe_offsets = { 1.5, 4.0, 8.0 },
-            fallback_heights = {},
-            use_approx_fallback = false,
-        })
-        local sz: number
-        if exact_ground and gz >= ref_z - 4.0 and gz <= ref_z + 4.0 then
-            sz = gz + 0.15
-        else
-            sz = ref_z + 0.20
-        end
-
-        local heading = WorldNav.heading_between(sx, sy, px, py)
-        local model_label, hash64 = Customer.choose_valid_customer_model(px, py, pz)
-
-        pcall(vise.native.call, "STREAMING::REQUEST_MODEL", "u64->", hash64)
-        local st: CustomerSpawnState = {
-            stage = "request_model",
-            model_label = model_label,
-            hash64 = hash64,
-            retry_index = 1,
-            sx = sx,
-            sy = sy,
-            sz = sz,
-            heading = heading,
-            elapsed_s = 0.0,
-            gen = State.order_generation,
-            req_id = 0,
-            task = nil,
-        }
-        ctx.data.customer_spawn = st
-        vise.log(string.format(
-            "[food_delivery] Intentando spawn NPC cliente... modelo=%s | hash=%s | coords=(%.2f, %.2f, %.2f) | ground_exact=%s | dist2D=%.1f m",
-            model_label,
-            hash64,
-            sx,
-            sy,
-            sz,
-            tostring(exact_ground),
-            dist_to_dest
-        ))
-        return
-    end
-
-    local st: CustomerSpawnState = ctx.data.customer_spawn
-    if st.stage == "done" then
-        return
-    end
-
-    -- Paso 2: esperar a que el modelo cargue (`STREAMING::HAS_MODEL_LOADED`)
-    if st.stage == "request_model" then
-        st.elapsed_s += dt_s
-        local ok_l, loaded = pcall(vise.native.call, "STREAMING::HAS_MODEL_LOADED", "u64->b", st.hash64)
-        if ok_l and loaded == true then
-            -- Re-nivelar Z justo antes de crear el ped ahora que el jugador está aún más cerca
-            local ref_z = math.max(dest.z, pz)
-            local gz2, exact2 = WorldNav.resolve_ground_z(st.sx, st.sy, ref_z + 2.0, ref_z, {
-                request_collision = false,
-                probe_offsets = { 1.5, 4.0 },
-                fallback_heights = {},
-                use_approx_fallback = false,
-            })
-            if exact2 and gz2 >= ref_z - 4.0 and gz2 <= ref_z + 4.0 then
-                st.sz = gz2 + 0.15
-            else
-                st.sz = ref_z + 0.20
-            end
-            st.heading = WorldNav.heading_between(st.sx, st.sy, px, py)
-
-            local req_id = ViseHelpers.create_ped_tracked(st.hash64, st.sx, st.sy, st.sz, st.heading)
-            st.req_id = req_id
-            vise.log(string.format(
-                "[food_delivery] NPC DEBUG: hash=%s | HasModelLoaded=true (%.2f s) | create_ped_req=%d | coords=(%.2f, %.2f, %.2f)",
-                st.hash64,
-                st.elapsed_s,
-                req_id,
-                st.sx,
-                st.sy,
-                st.sz
-            ))
-            if req_id > 0 then
-                st.task = ViseHelpers.new_tracked_spawn(req_id, 6.0)
-                st.stage = "spawning"
-                st.elapsed_s = 0.0
-            else
-                vise.log("[food_delivery] NPC DEBUG: CreatePed devolvió req=0 / handle=nil para hash=" .. st.hash64)
-                Customer.release_model_hash_safe(st.hash64)
-                st.stage = "done"
-            end
-            return
-        end
-
-        if st.elapsed_s >= CFG.CUSTOMER_MODEL_LOAD_TIMEOUT_S then
-            vise.log(string.format(
-                "[food_delivery] NPC DEBUG: hash=%s | HasModelLoaded=false (timeout %.1f s)",
-                st.hash64,
-                st.elapsed_s
-            ))
-            Customer.release_model_hash_safe(st.hash64)
-            -- Probar con el siguiente hash verificado del pool de Leonida (p. ej. 0x69BE63292F881387)
-            local next_hash: string? = nil
-            while st.retry_index <= #Customer.observed_customer_hashes do
-                local cand = Customer.observed_customer_hashes[st.retry_index]
-                st.retry_index += 1
-                if cand ~= st.hash64 and Customer.is_model_hash_valid(cand) then
-                    next_hash = cand
-                    break
-                end
-            end
-            if next_hash ~= nil then
-                st.model_label = "civil_reintento(" .. next_hash .. ")"
-                st.hash64 = next_hash
-                st.elapsed_s = 0.0
-                pcall(vise.native.call, "STREAMING::REQUEST_MODEL", "u64->", next_hash)
-                vise.log("[food_delivery] NPC DEBUG: reintentando RequestModel con hash=" .. next_hash)
-            else
-                st.stage = "done"
-            end
-        end
-        return
-    end
-
-    -- Paso 3: recoger el handle exacto de `customerPed` desde `ViseHelpers.new_tracked_spawn`
-    if st.stage == "spawning" and st.task ~= nil then
-        local status, npc = st.task:poll(dt_s)
-        if status == "pending" then
-            return
-        end
-        st.task = nil
-        Customer.release_model_hash_safe(st.hash64)
-        st.stage = "done"
-
-        if status ~= "ready" or npc == nil or not Entity.is_entity_valid(npc) then
-            vise.log(string.format(
-                "[food_delivery] NPC DEBUG: CreatePed falló | hash=%s | estado=%s | handle=%s",
-                st.hash64,
-                tostring(status),
-                Entity.format_handle_hex(npc)
-            ))
-            return
-        end
-
-        if job == nil or not job:is_running() or st.gen ~= State.order_generation then
-            Customer.delete_customer_ped_safe(npc)
-            return
-        end
-
-        ctx.data.customerPed = npc
-        State.active_customer_ped = npc
-        Customer.cast:track(npc, "customer")
-        pcall(
-            vise.native.call,
-            "ENTITY::SET_ENTITY_COORDS_NO_OFFSET",
-            "h,v3,b,b,b,f32->",
-            npc,
-            st.sx,
-            st.sy,
-            st.sz,
-            false,
-            false,
-            false,
-            st.heading
-        )
-        Customer.configure_customer_waiting(npc, px, py, pz)
-        local ok_c, rx, ry, rz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", npc, false)
-        local fx = if ok_c and type(rx) == "number" then rx else st.sx
-        local fy = if ok_c and type(ry) == "number" then ry else st.sy
-        local fz = if ok_c and type(rz) == "number" then rz else st.sz
-        vise.log(string.format(
-            "[food_delivery] NPC DEBUG: customerPed CREADO CON ÉXITO | hash=%s | handle=%s | coords=(%.2f, %.2f, %.2f) | destino='%s'",
-            st.hash64,
-            Entity.format_handle_hex(npc),
-            fx,
-            fy,
-            fz,
-            dest.name
-        ))
-    end
-end
-
--- Gira al cliente suavemente hacia el jugador mientras espera en la puerta
-function Customer.keep_customer_facing_player(ctx: MissionFlow.FlowContext, px: number, py: number, pz: number, dt_s: number)
-    local cped = ctx.data.customerPed
-    if not Entity.is_entity_valid(cped) then
-        return
-    end
-    ctx.data.customer_face_timer = (ctx.data.customer_face_timer or 0.0) + dt_s
-    if ctx.data.customer_face_timer >= 2.2 then
-        ctx.data.customer_face_timer = 0.0
-        pcall(vise.native.call, "TASK::TASK_TURN_PED_TO_FACE_COORD", "h,v3,i32->", cped :: string, px, py, pz, 1800)
-    end
-end
-
--- Nivela únicamente la altura Z del edificio destino al suelo real al acercarse (< 90 m),
--- sin desplazar jamás las coordenadas horizontales (x, y) hacia ninguna carretera.
-function Customer.snap_destination_ground_z(dest: MapPoint, ref_z: number)
-    local gz, exact = WorldNav.resolve_ground_z(dest.x, dest.y, ref_z + 2.0, ref_z, {
-        probe_offsets = { 1.5, 4.0, 8.0 },
-        fallback_heights = {},
-        use_approx_fallback = false,
-    })
-    -- Evitar tejados/marquesinas: aceptar solo si está a +/- 4 m de la altura de calle del jugador
-    if exact and gz >= ref_z - 4.0 and gz <= ref_z + 4.0 then
-        dest.z = gz
-    else
-        dest.z = ref_z
-    end
-end
-
--- Volcado periódico discreto en vise.log cuando el jugador se acerca al destino (solo si DEBUG_LOGS = true)
-function Customer.log_dest_proximity_debug(state_name: string, ped: string, px: number, py: number, pz: number, dest: MapPoint, prop: any, dt_s: number)
-    if not CFG.DEBUG_LOGS then
-        return
-    end
-    local d2 = Entity.dist_2d_xy(px, py, dest.x, dest.y)
-    if d2 > 25.0 then
-        State.dest_debug_log_timer = 0.0
-        return
-    end
-    State.dest_debug_log_timer += dt_s
-    if State.dest_debug_log_timer < CFG.DEST_DEBUG_LOG_INTERVAL_S then
-        return
-    end
-    State.dest_debug_log_timer = 0.0
-    local carrying = prop ~= nil and Cargo.is_player_carrying_prop(prop, ped)
-    local in_veh = Entity.is_player_in_any_vehicle(ped)
-    vise.log(string.format(
-        "[food_delivery] DESTINO DEBUG | estado=%s | dist2D=%.2f m (radio=%.1f m) | en_mano=%s | en_veh=%s | jugador=(%.2f,%.2f,%.2f) | dest=(%.2f,%.2f,%.2f)",
-        state_name,
-        d2,
-        CFG.DOOR_HANDOFF_RADIUS_M,
-        tostring(carrying),
-        tostring(in_veh),
-        px,
-        py,
-        pz,
-        dest.x,
-        dest.y,
-        dest.z
-    ))
-end
-
--- Busca el NPC del Staff / dependiente más cercano dentro de la tienda (radio ~10 m, excluyendo al jugador)
-function Customer.find_nearest_store_staff(player_ped: string, px: number, py: number, pz: number, origin: PickupPoint?): string?
-    if not vise.native.available() then
-        return nil
-    end
-    local search_x = if origin ~= nil then origin.x else px
-    local search_y = if origin ~= nil then origin.y else py
-    local search_z = if origin ~= nil then origin.z else pz
-
-    local function valid_staff(cand: any): boolean
-        if cand == nil or cand == player_ped or not Entity.is_entity_valid(cand) then
-            return false
-        end
-        local h = cand :: string
-        local ok_h, is_human = pcall(vise.native.call, "PED::IS_PED_HUMAN", "h->b", h)
-        local ok_d, is_dead = pcall(vise.native.call, "ENTITY::IS_ENTITY_DEAD", "h,b->b", h, false)
-        if not (ok_h and is_human == true) or (ok_d and is_dead == true) then
-            return false
-        end
-        return not Entity.is_player_in_any_vehicle(h)
-    end
-
-    -- 1. Primero alrededor del jugador (radio 10 m) para capturar al dependiente con el que estás hablando
-    local near_p = WorldHelpers.get_nearest_ped({ px, py, pz }, 10.0, player_ped)
-    if valid_staff(near_p) then
-        return near_p
-    end
-
-    -- 2. Respaldo alrededor del centro de la tienda (radio 10 m)
-    if origin ~= nil then
-        local near_s = WorldHelpers.get_nearest_ped({ search_x, search_y, search_z }, 10.0, player_ped)
-        if valid_staff(near_s) then
-            return near_s
-        end
-    end
-    return nil
-end
-
--- Resuelve las coordenadas donde spawnear el paquete físico dentro de la tienda:
---   1. Si la tienda tiene `pickupCoords` manuales (food_delivery_locations.luau o CUSTOM_PICKUP_COORDS), las usa.
---   2. Si no, busca el NPC del Staff más cercano (radio 10 m) y coloca el paquete justo delante de él
---      (~0.90 m al frente a altura de mostrador) usando su orientación real.
---   3. Solo si no hay ningún NPC cerca, usa el respaldo seguro cerca del jugador/tienda.
-function Customer.resolve_package_spawn_coords(
-    origin: PickupPoint?,
-    ped: string,
-    px: number,
-    py: number,
-    pz: number
-): (number, number, number, string)
-    if origin ~= nil then
-        local pc = origin.pickupCoords or Data.CUSTOM_PICKUP_COORDS[origin.id]
-        if type(pc) == "table" and type(pc[1]) == "number" and type(pc[2]) == "number" and type(pc[3]) == "number" then
-            return pc[1], pc[2], pc[3], "pickupCoords"
-        end
-    end
-
-    -- Prioridad 2: mostrador justo delante del Staff member más cercano (~0.90 m al frente, altura de mostrador)
-    local staff = Customer.find_nearest_store_staff(ped, px, py, pz, origin)
-    if staff ~= nil then
-        local ok_sc, sx, sy, sz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", staff, false)
-        local ok_off, ox, oy, oz = pcall(
-            vise.native.call,
-            "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS",
-            "h,v3->v3",
-            staff,
-            0.0,
-            0.90, -- 0.90 m al frente del dependiente (sobre el mostrador)
-            0.05 -- origen del ped ≈ altura de cintura/mostrador; PLACE_ENTITY_ON_GROUND_PROPERLY apoya sobre el mostrador
-        )
-        if ok_off and type(ox) == "number" and type(oy) == "number" and type(oz) == "number" then
-            vise.log(string.format(
-                "[food_delivery] Staff member localizado en (%.2f, %.2f, %.2f) -> paquete en mostrador (%.2f, %.2f, %.2f)",
-                if ok_sc and type(sx) == "number" then sx else ox,
-                if ok_sc and type(sy) == "number" then sy else oy,
-                if ok_sc and type(sz) == "number" then sz else oz,
-                ox,
-                oy,
-                oz
-            ))
-            return ox, oy, oz, "mostrador_staff"
-        end
-    end
-
-    -- Prioridad 3: respaldo seguro cerca del jugador/tienda si no se detectó ningún NPC
-    local fx = px
-    local fy = py
-    if origin ~= nil then
-        local vx = px - origin.x
-        local vy = py - origin.y
-        local d = math.sqrt(vx * vx + vy * vy)
-        if d >= 1.8 then
-            fx = origin.x + (vx / d) * CFG.PACKAGE_FALLBACK_OFFSET_M
-            fy = origin.y + (vy / d) * CFG.PACKAGE_FALLBACK_OFFSET_M
-        else
-            local ok_off, ox, oy = pcall(
-                vise.native.call,
-                "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS",
-                "h,v3->v3",
-                ped,
-                0.0,
-                CFG.PACKAGE_FALLBACK_OFFSET_M,
-                0.0
-            )
-            if ok_off and type(ox) == "number" and type(oy) == "number" then
-                fx = ox
-                fy = oy
-            else
-                fx = origin.x + CFG.PACKAGE_FALLBACK_OFFSET_M
-                fy = origin.y
-            end
-        end
-    else
-        local ok_off, ox, oy = pcall(
-            vise.native.call,
-            "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS",
-            "h,v3->v3",
-            ped,
-            0.0,
-            CFG.PACKAGE_FALLBACK_OFFSET_M,
-            0.0
-        )
-        if ok_off and type(ox) == "number" and type(oy) == "number" then
-            fx = ox
-            fy = oy
-        end
-    end
-
-    -- Sondeo de suelo interior estricto cerca de `pz` (nunca sondea a +50 m para no dar en el tejado)
-    local floor_fallback = pz - 0.95
-    local gz = WorldNav.resolve_ground_z(fx, fy, pz, floor_fallback, {
-        probe_offsets = { 0.8, 1.4 },
-        fallback_heights = {},
-        use_approx_fallback = false,
-    })
-    if gz > pz + 1.2 or gz < pz - 2.2 then
-        gz = floor_fallback
-    end
-    return fx, fy, gz, "respaldo_1.5m"
-end
+require("food_delivery_customer").attach(Customer, {
+    CFG = CFG,
+    Data = Data,
+    State = State,
+    Entity = Entity,
+    Cargo = Cargo,
+    get_job = function() return job end,
+})
 
 function Cargo.schedule_trunk_close(veh: string)
     State.pending_close_veh = veh
@@ -4176,10 +3639,19 @@ function Job.tick_delivery_timer(ctx: MissionFlow.FlowContext, dt_s: number): (b
     return false, rem
 end
 
--- Detección de impactos del vehículo (solo durante `drive_to_drop`, mientras la carga va en el vehículo)
+-- Detección de impactos reales del vehículo (solo durante `drive_to_drop`, mientras la carga va en el vehículo).
+-- Combina:
+--   1) Daño real en carrocería o motor (GTA VI 1.0.2.1 devuelve salud normalizada 0..1 -> convertida a 0..1000)
+--   2) Colisión confirmada por el motor (`HAS_ENTITY_COLLIDED_WITH_ANYTHING`) + variación vectorial/velocidad
+--   3) Impulso vectorial brusco |Δv| >= 3.2 m/s con desaceleración >= 42 m/s² (>4.2 G; descarta frenadas fuertes)
 function Cargo.tick_cargo_damage(ctx: MissionFlow.FlowContext, dt_s: number): boolean
     if not CFG.ENABLE_CARGO_DAMAGE then
         return false
+    end
+
+    local t_cd: number = ctx.data.cargo_toast_cooldown or 0.0
+    if t_cd > 0.0 then
+        ctx.data.cargo_toast_cooldown = math.max(0.0, t_cd - dt_s)
     end
 
     local cd: number = ctx.data.cargo_impact_cooldown or 0.0
@@ -4199,30 +3671,59 @@ function Cargo.tick_cargo_damage(ctx: MissionFlow.FlowContext, dt_s: number): bo
         end
     end
     if veh == nil or not Entity.is_entity_valid(veh) then
+        ctx.data.cargo_last_veh = nil
+        ctx.data.cargo_last_vel = nil
         ctx.data.cargo_last_speed = nil
         ctx.data.cargo_last_body_hp = nil
+        ctx.data.cargo_last_engine_hp = nil
         return false
     end
 
+    -- Si cambió el handle del vehículo (p. ej. al subir al coche), reiniciar línea base sin disparar falso golpe
+    if ctx.data.cargo_last_veh ~= veh then
+        ctx.data.cargo_last_veh = veh
+        ctx.data.cargo_last_vel = nil
+        ctx.data.cargo_last_speed = nil
+        ctx.data.cargo_last_body_hp = nil
+        ctx.data.cargo_last_engine_hp = nil
+    end
+
+    local ok_vel, vx, vy, vz = ViseHelpers.entity_velocity(veh)
     local ok_s, speed_val = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", veh)
-    local ok_b, body_hp_val = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_BODY_HEALTH", "h->f32", veh)
+    local ok_b, body_hp_raw = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_BODY_HEALTH", "h->f32", veh)
+    local ok_e, eng_hp_raw = ViseHelpers.get_vehicle_engine_health(veh)
     local ok_c, collided_val = pcall(vise.native.call, "ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING", "h->b", veh)
 
-    local cur_speed = if ok_s and type(speed_val) == "number" then speed_val else nil
-    local cur_body_hp = if ok_b and type(body_hp_val) == "number" then body_hp_val else nil
+    local cur_vel: { number }? = if ok_vel then { vx, vy, vz } else nil
+    local cur_speed: number? = if ok_s and type(speed_val) == "number" then speed_val else nil
+    -- GTA VI 1.0.2.1 devuelve salud de carrocería y motor normalizada en [0.0 .. 1.0];
+    -- escalamos a [0 .. 1000] para que los umbrales (0.8, 1.5, 5, 22) funcionen con precisión de milésimas.
+    local cur_body_hp: number? = nil
+    if ok_b and type(body_hp_raw) == "number" then
+        cur_body_hp = if body_hp_raw <= 1.5 then body_hp_raw * 1000.0 else body_hp_raw
+    end
+    local cur_engine_hp: number? = nil
+    if ok_e and type(eng_hp_raw) == "number" then
+        cur_engine_hp = if eng_hp_raw <= 1.5 then eng_hp_raw * 1000.0 else eng_hp_raw
+    end
     local collided = ok_c and collided_val == true
 
-    if cur_speed == nil and cur_body_hp == nil then
+    if cur_vel == nil and cur_speed == nil and cur_body_hp == nil and cur_engine_hp == nil then
         return false
     end
 
+    local prev_vel: { number }? = ctx.data.cargo_last_vel
     local prev_speed: number? = ctx.data.cargo_last_speed
     local prev_body_hp: number? = ctx.data.cargo_last_body_hp
+    local prev_engine_hp: number? = ctx.data.cargo_last_engine_hp
+
+    ctx.data.cargo_last_vel = cur_vel
     ctx.data.cargo_last_speed = cur_speed
     ctx.data.cargo_last_body_hp = cur_body_hp
+    ctx.data.cargo_last_engine_hp = cur_engine_hp
 
     -- Primer muestreo: establecer línea base sin restar integridad
-    if prev_speed == nil and prev_body_hp == nil then
+    if prev_vel == nil and prev_speed == nil and prev_body_hp == nil and prev_engine_hp == nil then
         return false
     end
     if (ctx.data.cargo_impact_cooldown or 0.0) > 0.0 then
@@ -4230,19 +3731,53 @@ function Cargo.tick_cargo_damage(ctx: MissionFlow.FlowContext, dt_s: number): bo
     end
 
     local speed_drop = if prev_speed ~= nil and cur_speed ~= nil then math.max(0.0, prev_speed - cur_speed) else 0.0
-    local body_drop = if prev_body_hp ~= nil and cur_body_hp ~= nil then math.max(0.0, prev_body_hp - cur_body_hp) else 0.0
+    local delta_v = speed_drop
+    if prev_vel ~= nil and cur_vel ~= nil then
+        local dvx = cur_vel[1] - prev_vel[1]
+        local dvy = cur_vel[2] - prev_vel[2]
+        local dvz = cur_vel[3] - prev_vel[3]
+        delta_v = math.sqrt(dvx * dvx + dvy * dvy + dvz * dvz)
+    end
+    local decel_mps2 = delta_v / math.max(dt_s, 0.016)
 
-    local strong_body_hit = body_drop >= CFG.CARGO_BODY_HEALTH_DROP_MIN
-    local strong_collision_decel = collided and speed_drop >= CFG.CARGO_DELTA_SPEED_MIN_MPS
-    local extreme_decel = speed_drop >= (CFG.CARGO_DELTA_SPEED_MIN_MPS * 1.6)
-    if not strong_body_hit and not strong_collision_decel and not extreme_decel then
+    local body_drop = if prev_body_hp ~= nil and cur_body_hp ~= nil then math.max(0.0, prev_body_hp - cur_body_hp) else 0.0
+    local engine_drop = if prev_engine_hp ~= nil and cur_engine_hp ~= nil then math.max(0.0, prev_engine_hp - cur_engine_hp) else 0.0
+
+    -- 3 disparadores reales sin falsos positivos al frenar:
+    --   1) Daño real en carrocería (>= 0.8 / 1000) o motor (>= 1.5 / 1000)
+    --   2) Colisión confirmada por el motor + cambio de movimiento o roce (incluye golpes laterales o parado)
+    --   3) Cambio vectorial seco >= 3.2 m/s con desaceleración >= 42 m/s² (>4.2G; frenar fuerte solo da ~9–12 m/s²)
+    local trigger_damage = (body_drop >= CFG.CARGO_BODY_HEALTH_DROP_MIN)
+        or (engine_drop >= CFG.CARGO_ENGINE_HEALTH_DROP_MIN)
+    local trigger_collided = collided and (
+        delta_v >= CFG.CARGO_DELTA_VEL_COLLIDED_MIN
+        or speed_drop >= CFG.CARGO_DELTA_SPEED_MIN_MPS
+        or body_drop >= 0.25
+        or ((prev_speed or 0.0) <= 0.8 and delta_v >= 1.5)
+    )
+    local trigger_harsh_impulse = (delta_v >= CFG.CARGO_DELTA_VEL_NO_COLL_MIN)
+        and (decel_mps2 >= CFG.CARGO_DECEL_NO_COLL_MIN)
+
+    if not trigger_damage and not trigger_collided and not trigger_harsh_impulse then
         return false
     end
 
-    local sev_speed = math.clamp((speed_drop - CFG.CARGO_DELTA_SPEED_MIN_MPS) / 14.0, 0.0, 1.0)
-    local sev_body = math.clamp((body_drop - CFG.CARGO_BODY_HEALTH_DROP_MIN) / 120.0, 0.0, 1.0)
-    local severity = math.max(sev_speed, sev_body)
-    local damage = CFG.CARGO_DAMAGE_MIN_PCT + severity * (CFG.CARGO_DAMAGE_MAX_PCT - CFG.CARGO_DAMAGE_MIN_PCT)
+    -- Curva de daño escalonada por severidad real:
+    --   Roce / golpe leve (body_drop < 5 y delta_v < 2.8)    -> 2% – 6%
+    --   Golpe medio (body_drop 5..22 o delta_v 2.8..7.0)     -> 7% – 15%
+    --   Choque grave (body_drop > 22 o delta_v > 7.0)        -> 16% – 28%
+    local max_hp_drop = math.max(body_drop, engine_drop)
+    local damage: number
+    if max_hp_drop > 22.0 or delta_v > 7.0 then
+        local t = math.clamp(math.max((max_hp_drop - 22.0) / 80.0, (delta_v - 7.0) / 9.0), 0.0, 1.0)
+        damage = 16.0 + t * (CFG.CARGO_DAMAGE_MAX_PCT - 16.0)
+    elseif max_hp_drop >= 5.0 or delta_v >= 2.8 then
+        local t = math.clamp(math.max((max_hp_drop - 5.0) / 17.0, (delta_v - 2.8) / 4.2), 0.0, 1.0)
+        damage = 7.0 + t * (15.0 - 7.0)
+    else
+        local t = math.clamp(math.max(max_hp_drop / 5.0, delta_v / 2.8), 0.0, 1.0)
+        damage = CFG.CARGO_DAMAGE_MIN_PCT + t * (6.0 - CFG.CARGO_DAMAGE_MIN_PCT)
+    end
 
     local item: OrderItem? = ctx.data.item
     local is_beer = item ~= nil and item.carryStyle == "beer"
@@ -4256,13 +3791,21 @@ function Cargo.tick_cargo_damage(ctx: MissionFlow.FlowContext, dt_s: number): bo
     Hud.cargo_hud_integrity = new_integrity
     ctx.data.cargo_impact_cooldown = CFG.CARGO_IMPACT_COOLDOWN_S
 
+    -- Destello ámbar/rojo + delta inline `-XX%` en la barra ORDER del HUD
+    Hud.cargo_hit_flash_timer = CFG.CARGO_FLASH_DURATION_S
+    Hud.cargo_hit_last_delta = -math.max(1, math.floor(damage + 0.5))
+    Hud.cargo_hit_is_heavy = (damage >= 14.0) or (new_integrity < 35.0)
+
     vise.log(string.format(
-        "[food_delivery] Impacto en carga: -%.1f%% (%.1f%% -> %.1f%%) | speed_drop=%.2f m/s | body_drop=%.1f | collided=%s | fragile_beer=%s",
+        "[food_delivery] Impacto en carga: -%.1f%% (%.1f%% -> %.1f%%) | dv=%.2f m/s (%.1f m/s²) | speed_drop=%.2f | body_drop=%.2f | eng_drop=%.2f | collided=%s | fragile_beer=%s",
         damage,
         old_integrity,
         new_integrity,
+        delta_v,
+        decel_mps2,
         speed_drop,
         body_drop,
+        engine_drop,
         tostring(collided),
         tostring(is_beer)
     ))
@@ -4273,11 +3816,13 @@ function Cargo.tick_cargo_damage(ctx: MissionFlow.FlowContext, dt_s: number): bo
         return true
     end
 
+    -- Notificación nativa limpia de daño a la carga (con cooldown anti-spam de 3.5 s para golpes leves)
     local pct_display = math.max(1, math.floor(new_integrity + 0.5))
     if new_integrity <= 10.0 and not ctx.data.cargo_warned_10 then
         ctx.data.cargo_warned_10 = true
         ctx.data.cargo_warned_35 = true
         ctx.data.cargo_warned_70 = true
+        ctx.data.cargo_toast_cooldown = 3.5
         Hud.show_native_toast(
             T("toast_cargo_title"),
             T(if is_beer then "toast_cargo_critical_beer" else "toast_cargo_critical", pct_display),
@@ -4286,18 +3831,19 @@ function Cargo.tick_cargo_damage(ctx: MissionFlow.FlowContext, dt_s: number): bo
     elseif new_integrity < 35.0 and not ctx.data.cargo_warned_35 then
         ctx.data.cargo_warned_35 = true
         ctx.data.cargo_warned_70 = true
+        ctx.data.cargo_toast_cooldown = 3.5
         Hud.show_native_toast(
             T("toast_cargo_title"),
             T(if is_beer then "toast_cargo_damaged_beer" else "toast_cargo_damaged_heavy", pct_display),
             4.2
         )
-    elseif new_integrity <= 70.0 and not ctx.data.cargo_warned_70 then
-        ctx.data.cargo_warned_70 = true
-        Hud.show_native_toast(
-            T("toast_cargo_title"),
-            T("toast_cargo_damaged_light", pct_display),
-            3.8
-        )
+    elseif (ctx.data.cargo_toast_cooldown or 0.0) <= 0.0 then
+        ctx.data.cargo_toast_cooldown = 3.5
+        local msg_key = if is_beer and new_integrity < 70.0
+            then "toast_cargo_damaged_beer"
+            elseif damage >= 14.0 then "toast_cargo_damaged_heavy"
+            else "toast_cargo_damaged_light"
+        Hud.show_native_toast(T("toast_cargo_title"), T(msg_key, pct_display), 3.2)
     end
 
     return false
@@ -4333,6 +3879,9 @@ function Job.finalize_delivered_order(summary: {
     total: number,
     base_pay: number,
     tip: number,
+    modifier_bonus: number?,
+    env_bonus: number?,
+    modifier: string?,
     rank_bonus: number,
     streak_bonus: number,
     xp_gain: number,
@@ -4341,10 +3890,14 @@ function Job.finalize_delivered_order(summary: {
     paid_ok: boolean,
     bank_paid: number,
     wallet_paid: number,
+    keep_route_hud: boolean?,
 })
     local total = summary.total
     local base_pay = summary.base_pay
     local tip = summary.tip
+    local mod_bonus = summary.modifier_bonus or 0
+    local env_bonus = summary.env_bonus or 0
+    local mod_name = summary.modifier or "none"
     local rank_bonus = summary.rank_bonus
     local streak_bonus = summary.streak_bonus
     local xp_gain = summary.xp_gain
@@ -4355,7 +3908,9 @@ function Job.finalize_delivered_order(summary: {
 
     State.shift_deliveries += 1
     State.shift_earnings += total
-    Hud.clear_timer_hud()
+    if not summary.keep_route_hud then
+        Hud.clear_timer_hud()
+    end
     Hud.clear_all_prompts()
     Blips.clear_package_blip()
     Blips.clear_delivery_blip()
@@ -4368,6 +3923,11 @@ function Job.finalize_delivered_order(summary: {
         local old_rank = Prog.get_current_rank()
         Prog.progression.completedDeliveries += 1
         Prog.progression.streak += 1
+        Prog.progression.bestStreak = math.max(Prog.progression.bestStreak, Prog.progression.streak)
+        if summary.cargo_integrity >= 99.9 then
+            Prog.progression.perfectDeliveries += 1
+        end
+        Prog.progression.totalEarnings += total
         Prog.progression.reputation += xp_gain
         Prog.save_progression()
         local new_rank = Prog.get_current_rank()
@@ -4407,12 +3967,15 @@ function Job.finalize_delivered_order(summary: {
         end
 
         vise.log(string.format(
-            "[food_delivery] Entrega #%d completada (total=%d): +$%d [base=$%d, propina=$%d, rango=$%d, racha=$%d | integridad=%.0f%% | bank=$%d, wallet=$%d] | +%d XP (rep=%d) | rango=%s | racha=%d (%s)",
+            "[food_delivery] Entrega #%d completada (total=%d): +$%d [base=$%d, propina=$%d, mod=%s/$%d, env=$%d, rango=$%d, racha=$%d | integridad=%.0f%% | bank=$%d, wallet=$%d] | +%d XP (rep=%d) | rango=%s | racha=%d (%s)",
             State.shift_deliveries,
             Prog.progression.completedDeliveries,
             total,
             base_pay,
             tip,
+            mod_name,
+            mod_bonus,
+            env_bonus,
             rank_bonus,
             streak_bonus,
             summary.cargo_integrity,
@@ -4425,6 +3988,11 @@ function Job.finalize_delivered_order(summary: {
             Prog.progression_storage_mode
         ))
     else
+        if summary.cargo_integrity >= 99.9 then
+            Prog.progression.perfectDeliveries += 1
+        end
+        Prog.progression.totalEarnings += total
+        Prog.save_progression()
         local body = if tip > 0 then T("toast_delivery_simple_tip") else T("toast_delivery_simple_base")
         if not paid_ok and total > 0 then
             body = T("toast_delivery_fallback_cash", total, body)
@@ -4441,12 +4009,16 @@ job = MissionFlow.new("food_delivery_job", {
     -- Fin de turno limpio (desde `go_to_next_pickup` manteniendo ○ / B / Backspace): conserva la racha
     on_complete = function(_summary: any)
         Hud.clear_timer_hud()
+        Hud.clear_shift_hint()
         Hud.clear_all_prompts()
         Blips.clear_package_blip()
         Blips.clear_delivery_blip()
+        Blips.clear_secondary_delivery_blip()
         Blips.clear_next_pickup_blip()
+        State.active_route_info = nil
         Customer.delete_customer_ped_safe(State.active_customer_ped)
         Customer.cast:cleanup("release")
+        Job.cleanup_work_vehicle(false)
         Uniform.restore_saved_work_uniform(false)
         Blips.show_pickup_blips()
         local ped = Entity.get_player_ped()
@@ -4468,12 +4040,16 @@ job = MissionFlow.new("food_delivery_job", {
     on_fail = function(reason: string)
         local lost_streak = Prog.reset_progression_streak()
         Hud.clear_timer_hud()
+        Hud.clear_shift_hint()
         Hud.clear_all_prompts()
         Blips.clear_package_blip()
         Blips.clear_delivery_blip()
+        Blips.clear_secondary_delivery_blip()
         Blips.clear_next_pickup_blip()
+        State.active_route_info = nil
         Customer.delete_customer_ped_safe(State.active_customer_ped)
         Customer.cast:cleanup("delete")
+        Job.cleanup_work_vehicle(false)
         Uniform.restore_saved_work_uniform(false)
         Blips.show_pickup_blips()
         local ped = Entity.get_player_ped()
@@ -4492,12 +4068,16 @@ job = MissionFlow.new("food_delivery_job", {
     on_abort = function(reason: string)
         local lost_streak = Prog.reset_progression_streak()
         Hud.clear_timer_hud()
+        Hud.clear_shift_hint()
         Hud.clear_all_prompts()
         Blips.clear_package_blip()
         Blips.clear_delivery_blip()
+        Blips.clear_secondary_delivery_blip()
         Blips.clear_next_pickup_blip()
+        State.active_route_info = nil
         Customer.delete_customer_ped_safe(State.active_customer_ped)
         Customer.cast:cleanup("delete")
+        Job.cleanup_work_vehicle(false)
         Uniform.restore_saved_work_uniform(false)
         Blips.show_pickup_blips()
         local ped = Entity.get_player_ped()
@@ -4512,15 +4092,38 @@ job = MissionFlow.new("food_delivery_job", {
     end,
 })
 
--- Estado 1 (PICKUP_PACKAGE): Spawnear el paquete físico dentro de la tienda y recogerlo
+-- Estado 1 (PICKUP_PACKAGE): Spawnear 1 o 2 paquetes físicos en mostrador y recoger de uno en uno
 job:state("PICKUP_PACKAGE", {
     on_enter = function(ctx)
-        State.order_generation += 1
+        Hud.clear_all_prompts()
+        Hud.clear_shift_hint()
         Blips.hide_pickup_blips()
         Blips.clear_package_blip()
-        Blips.clear_delivery_blip()
         Blips.clear_next_pickup_blip()
-        Hud.clear_all_prompts()
+
+        -- Modo reentrada (recoger paquete 2/2 de una ruta doble sin reiniciar temporizador ni destinos)
+        if ctx.data.pickup_reentry == true and ctx.data.stops ~= nil then
+            ctx.data.pickup_reentry = false
+            local p_idx: number = ctx.data.pickup_idx or 2
+            local st = ctx.data.stops[p_idx]
+            if st ~= nil then
+                ctx.data.item = st.item
+                ctx.data.prop = st.prop
+                ctx.data.pkg_x = st.pkg_x
+                ctx.data.pkg_y = st.pkg_y
+                ctx.data.pkg_z = st.pkg_z
+                State.active_item_ref = st.item
+                State.active_prop_ref = st.prop
+                Hud.route_step_label = string.format("%d/%d", p_idx, #ctx.data.stops)
+                Blips.set_package_blip(st.pkg_x, st.pkg_y, st.pkg_z, ctx.data.is_restaurant == true)
+                Hud.update_state_objective(ctx, "PICKUP_PACKAGE")
+                return
+            end
+        end
+
+        State.order_generation += 1
+        Blips.clear_delivery_blip()
+        Blips.clear_secondary_delivery_blip()
         Hud.clear_timer_hud()
         Cargo.request_box_carriable_config()
 
@@ -4529,13 +4132,16 @@ job:state("PICKUP_PACKAGE", {
             ctx:track_cleanup(function()
                 State.order_generation += 1
                 Hud.clear_timer_hud()
+                Hud.clear_shift_hint()
                 Hud.clear_all_prompts()
                 Blips.clear_package_blip()
                 Blips.clear_delivery_blip()
+                Blips.clear_secondary_delivery_blip()
                 Blips.clear_next_pickup_blip()
                 State.active_dest_ref = nil
                 State.active_prop_ref = nil
                 State.active_item_ref = nil
+                State.active_route_info = nil
                 Customer.cleanup_customer_spawn_state(ctx)
                 if ctx.data.customerPed ~= nil then
                     Customer.delete_customer_ped_safe(ctx.data.customerPed)
@@ -4547,14 +4153,7 @@ job:state("PICKUP_PACKAGE", {
                 if ped ~= nil then
                     Cargo.set_carrying_ped_restrictions(ped, false)
                 end
-                if ctx.data.spawn_task ~= nil then
-                    ctx.data.spawn_task:release()
-                    ctx.data.spawn_task = nil
-                end
-                if ctx.data.prop ~= nil then
-                    Entity.delete_object_safe(ctx.data.prop)
-                    ctx.data.prop = nil
-                end
+                Job.cleanup_all_stop_props(ctx)
             end)
         end
 
@@ -4571,54 +4170,143 @@ job:state("PICKUP_PACKAGE", {
         local is_restaurant = origin_kind == "burger" or origin_kind == "restaurant"
         local cur_rank = Prog.get_current_rank()
 
-        local item = Prog.pick_random_order(origin_kind, cur_rank)
-        local is_vip_order = CFG.ENABLE_PROGRESSION and item.vip_only == true
+        local item1 = Prog.pick_random_order(origin_kind, cur_rank)
+        local is_vip_order = CFG.ENABLE_PROGRESSION and item1.vip_only == true
         local origin_x = if origin ~= nil then origin.x else px
         local origin_y = if origin ~= nil then origin.y else py
         local origin_id = if origin ~= nil then origin.id else nil
-        local dest, dest_info = Prog.pick_delivery_destination(origin_x, origin_y, origin_id, cur_rank, is_vip_order)
-        local dest_display_name = L10n.get_dropoff_display_name(dest)
-        local is_vip = is_vip_order or (CFG.ENABLE_PROGRESSION and dest.vip_only == true)
+        local dest1, dest_info = Prog.pick_delivery_destination(origin_x, origin_y, origin_id, cur_rank, is_vip_order)
+        local dest1_name = L10n.get_dropoff_display_name(dest1)
+        local is_vip = is_vip_order or (CFG.ENABLE_PROGRESSION and dest1.vip_only == true)
 
-        local dist_m = WorldNav.dist2d(origin_x, origin_y, dest.x, dest.y)
+        -- Comprobar si toca pedido doble (solo rangos express y vip)
+        local is_double = false
+        local dest2_raw: any = nil
+        local leg12_m = 0.0
+        if CFG.ENABLE_DOUBLE_DELIVERIES and CFG.ENABLE_PROGRESSION then
+            local dbl_chance = if cur_rank.id == "vip"
+                then CFG.DOUBLE_CHANCE_VIP
+                elseif cur_rank.id == "express" then CFG.DOUBLE_CHANCE_EXPRESS
+                else 0.0
+            if dbl_chance > 0.0 and math.random() <= dbl_chance then
+                dest2_raw, leg12_m = State.world_mod.pick_second_stop(
+                    dest1,
+                    origin_id,
+                    Data.DROP_OFF_POINTS,
+                    Data.PICKUP_POINTS,
+                    Prog.is_recent_delivery_id,
+                    CFG
+                )
+                if dest2_raw ~= nil then
+                    is_double = true
+                    Prog.record_recent_delivery_id(dest2_raw.id)
+                end
+            end
+        end
+
+        local pkg_x, pkg_y, pkg_z, pkg_spawn_source = Customer.resolve_package_spawn_coords(origin, ped, px, py, pz)
+
+        -- Construir lista ordenada de paradas (más cercana al origen primero)
+        local function make_stop_dest(d: any): MapPoint
+            return {
+                id = d.id,
+                name = L10n.get_dropoff_display_name(d),
+                name_en = d.name_en,
+                zone = d.zone,
+                x = d.x,
+                y = d.y,
+                z = d.z,
+                vip_only = d.vip_only,
+            }
+        end
+
+        -- Capturar bonus ambiental actual (noche/clima) antes de construir las paradas independientes
+        local env_snap = State.world_mod.poll_environment(CFG)
+        State.env_snapshot = env_snap
+        State.env_poll_timer = 0.0
+
+        local stops: { any } = {}
+        local d1_obj = make_stop_dest(dest1)
+        if is_double and dest2_raw ~= nil then
+            local d2_obj = make_stop_dest(dest2_raw)
+            local dist_o1 = WorldNav.dist2d(origin_x, origin_y, d1_obj.x, d1_obj.y)
+            local dist_o2 = WorldNav.dist2d(origin_x, origin_y, d2_obj.x, d2_obj.y)
+            if dist_o2 < dist_o1 then
+                d1_obj, d2_obj = d2_obj, d1_obj
+            end
+            local item2 = Prog.pick_random_order(origin_kind, cur_rank)
+            local leg1 = WorldNav.dist2d(origin_x, origin_y, d1_obj.x, d1_obj.y)
+            local leg2 = WorldNav.dist2d(d1_obj.x, d1_obj.y, d2_obj.x, d2_obj.y)
+            local raw1 = CFG.BASE_PAY_MIN + math.floor((leg1 / 100.0) * CFG.PAY_PER_100M)
+            local raw2 = CFG.BASE_PAY_MIN + math.floor((leg2 / 100.0) * CFG.PAY_PER_100M)
+            local bp1 = if CFG.ENABLE_PROGRESSION then math.floor(raw1 * cur_rank.basePayMult + 0.5) + (item1.extra_pay or 0) else raw1
+            local bp2 = if CFG.ENABLE_PROGRESSION then math.floor(raw2 * cur_rank.basePayMult + 0.5) + (item2.extra_pay or 0) else raw2
+            local mod1 = State.world_mod.roll_order_modifier(CFG, item1, true)
+            local mod2 = if mod1 == nil then State.world_mod.roll_order_modifier(CFG, item2, true) else nil
+            local pkg2_x, pkg2_y, pkg2_z = Customer.resolve_second_package_coords(ped, pkg_x, pkg_y, pkg_z, pz)
+            local vip1 = CFG.ENABLE_PROGRESSION and (item1.vip_only == true or d1_obj.vip_only == true)
+            local vip2 = CFG.ENABLE_PROGRESSION and (item2.vip_only == true or d2_obj.vip_only == true)
+            stops = {
+                { dest = d1_obj, item = item1, base_pay = bp1, modifier = mod1, is_vip = vip1, integrity = 100.0, env_pct = env_snap.bonus_pct, env_key = env_snap.bonus_key, pkg_x = pkg_x, pkg_y = pkg_y, pkg_z = pkg_z, prop = nil, spawn_task = nil, stowed = false },
+                { dest = d2_obj, item = item2, base_pay = bp2, modifier = mod2, is_vip = vip2, integrity = 100.0, env_pct = env_snap.bonus_pct, env_key = env_snap.bonus_key, pkg_x = pkg2_x, pkg_y = pkg2_y, pkg_z = pkg2_z, prop = nil, spawn_task = nil, stowed = false },
+            }
+            leg12_m = leg2
+        else
+            local dist_m = WorldNav.dist2d(origin_x, origin_y, d1_obj.x, d1_obj.y)
+            local raw_bp = CFG.BASE_PAY_MIN + math.floor((dist_m / 100.0) * CFG.PAY_PER_100M)
+            local bp = if CFG.ENABLE_PROGRESSION then math.floor(raw_bp * cur_rank.basePayMult + 0.5) + (item1.extra_pay or 0) else raw_bp
+            local mod1 = State.world_mod.roll_order_modifier(CFG, item1, false)
+            stops = {
+                { dest = d1_obj, item = item1, base_pay = bp, modifier = mod1, is_vip = is_vip, integrity = 100.0, env_pct = env_snap.bonus_pct, env_key = env_snap.bonus_key, pkg_x = pkg_x, pkg_y = pkg_y, pkg_z = pkg_z, prop = nil, spawn_task = nil, stowed = false },
+            }
+        end
+
+        local first_stop = stops[1]
+        local dist_m = WorldNav.dist2d(origin_x, origin_y, first_stop.dest.x, first_stop.dest.y)
         local dist_km = dist_m / 1000.0
-        local raw_base_pay = CFG.BASE_PAY_MIN + math.floor((dist_m / 100.0) * CFG.PAY_PER_100M)
-        local base_pay = if CFG.ENABLE_PROGRESSION
-            then math.floor(raw_base_pay * cur_rank.basePayMult + 0.5) + (item.extra_pay or 0)
-            else raw_base_pay
-        local extra_time_s = if CFG.ENABLE_PROGRESSION
-            then cur_rank.extraTimeS + (item.extra_time_s or 0)
-            else 0
+        local extra_time_s = if CFG.ENABLE_PROGRESSION then cur_rank.extraTimeS + (first_stop.item.extra_time_s or 0) else 0
+        if is_double then
+            extra_time_s += CFG.DOUBLE_EXTRA_TIME_S + math.floor((leg12_m / 100.0) * CFG.DELIVERY_SEC_PER_100M)
+        end
         local max_limit_s = CFG.DELIVERY_MAX_LIMIT_S + extra_time_s
         local time_limit_s = math.floor(math.max(
             CFG.DELIVERY_MIN_LIMIT_S,
             math.min(max_limit_s, CFG.DELIVERY_BASE_TIME_S + (dist_m / 100.0) * CFG.DELIVERY_SEC_PER_100M + extra_time_s)
         ))
-
-        local pkg_x, pkg_y, pkg_z, pkg_spawn_source = Customer.resolve_package_spawn_coords(origin, ped, px, py, pz)
+        -- Modificador urgente recorta el tiempo límite (mínimo 120 s)
+        local any_urgent = false
+        for _, st in ipairs(stops) do
+            if st.modifier == "urgent" then
+                any_urgent = true
+                break
+            end
+        end
+        if any_urgent then
+            time_limit_s = math.max(120, math.floor(time_limit_s * CFG.MODIFIER_URGENT_TIME_MULT + 0.5))
+        end
 
         ctx.data.origin = origin
         ctx.data.is_restaurant = is_restaurant
-        ctx.data.is_vip = is_vip
+        ctx.data.is_vip = first_stop.is_vip == true
         ctx.data.order_rank_name = L10n.get_rank_name(cur_rank)
-        ctx.data.item = item
-        ctx.data.dest = {
-            id = dest.id,
-            name = dest_display_name,
-            name_en = dest.name_en,
-            zone = dest.zone,
-            x = dest.x,
-            y = dest.y,
-            z = dest.z,
-            vip_only = dest.vip_only,
-        }
+        ctx.data.stops = stops
+        ctx.data.pickup_idx = 1
+        ctx.data.stop_index = 1
+        ctx.data.pickup_reentry = false
+        ctx.data.route_base_pay_sum = 0
+        ctx.data.item = first_stop.item
+        ctx.data.dest = first_stop.dest
+        ctx.data.modifier = first_stop.modifier
+        ctx.data.base_pay = first_stop.base_pay
         ctx.data.dest_ground_snapped = false
         ctx.data.customer_spawn_started = false
         ctx.data.customer_spawn = nil
         ctx.data.customerPed = nil
         ctx.data.customer_speech_played = false
+        ctx.data.curbside_wait_elapsed = 0.0
+        ctx.data.curbside_fallback_done = false
+        ctx.data.curbside_reissue_timer = 0.0
         ctx.data.delivery_tier = "normal"
-        ctx.data.base_pay = base_pay
         ctx.data.time_limit_s = time_limit_s
         ctx.data.route_elapsed_s = 0.0
         ctx.data.warned_60s = false
@@ -4626,20 +4314,31 @@ job:state("PICKUP_PACKAGE", {
         ctx.data.no_veh_hinted = false
         ctx.data.cargo_integrity = 100.0
         ctx.data.cargo_impact_cooldown = 0.0
+        ctx.data.cargo_last_veh = nil
+        ctx.data.cargo_last_vel = nil
         ctx.data.cargo_last_speed = nil
         ctx.data.cargo_last_body_hp = nil
+        ctx.data.cargo_last_engine_hp = nil
         ctx.data.cargo_warned_70 = false
         ctx.data.cargo_warned_35 = false
         ctx.data.cargo_warned_10 = false
         ctx.data.prop = nil
         ctx.data.vehicle = nil
-        ctx.data.pkg_x = pkg_x
-        ctx.data.pkg_y = pkg_y
-        ctx.data.pkg_z = pkg_z
+        ctx.data.pkg_x = first_stop.pkg_x
+        ctx.data.pkg_y = first_stop.pkg_y
+        ctx.data.pkg_z = first_stop.pkg_z
         ctx.data.pkg_spawn_source = pkg_spawn_source
-        State.active_dest_ref = ctx.data.dest
-        State.active_item_ref = item
+
+        State.active_dest_ref = first_stop.dest
+        State.active_item_ref = first_stop.item
         State.active_prop_ref = nil
+        State.active_route_info = {
+            stop_index = 1,
+            total_stops = #stops,
+            modifier = first_stop.modifier,
+            env_pct = env_snap.bonus_pct,
+            env_key = env_snap.bonus_key,
+        }
 
         Hud.timer_hud_visible = true
         Hud.timer_hud_total_s = math.max(1, time_limit_s)
@@ -4647,58 +4346,75 @@ job:state("PICKUP_PACKAGE", {
         Hud.timer_hud_tip_active = true
         Hud.cargo_hud_visible = CFG.ENABLE_CARGO_DAMAGE
         Hud.cargo_hud_integrity = 100.0
+        Hud.order_is_vip = is_vip
+        Hud.route_step_label = if #stops > 1 then string.format("1/%d", #stops) else nil
+        Hud.order_modifier = first_stop.modifier
+        Hud.env_bonus_label = State.world_mod.format_env_badge(T, env_snap.bonus_key, env_snap.bonus_pct)
 
-        -- Crear el prop físico sobre el mostrador/punto interior (sin acoplarlo aún al jugador)
-        local req_id = ViseHelpers.create_object_tracked(item.model, pkg_x, pkg_y, pkg_z + 0.05, true)
-        if req_id > 0 then
-            ctx.data.spawn_task = ViseHelpers.new_tracked_spawn(req_id, 6.0)
-        else
-            vise.log("[food_delivery] Aviso: no se pudo encolar prop '" .. item.model .. "', continuando en modo lógico")
-            ctx.data.spawn_task = nil
+        -- Spawnear ambos props físicos sobre el mostrador (el 2.º desplazado 0.50 m lateralmente)
+        for idx, st in ipairs(stops) do
+            local req_id = ViseHelpers.create_object_tracked(st.item.model, st.pkg_x, st.pkg_y, st.pkg_z + 0.05, true)
+            if req_id > 0 then
+                st.spawn_task = ViseHelpers.new_tracked_spawn(req_id, 6.0)
+            else
+                vise.log(string.format("[food_delivery] Aviso: no se pudo encolar prop #%d '%s'", idx, st.item.model))
+            end
         end
 
-        Blips.set_package_blip(pkg_x, pkg_y, pkg_z, is_restaurant)
+        -- Vehículo de reparto de 4 ruedas al iniciar turno o al llegar a pie sin coche apto cerca
+        State.shift_fresh_from_idle = false
+        Job.maybe_spawn_work_vehicle(origin, is_double, is_vip)
+
+        Blips.set_package_blip(first_stop.pkg_x, first_stop.pkg_y, first_stop.pkg_z, is_restaurant)
+        Hud.update_state_objective(ctx, "PICKUP_PACKAGE")
         ctx:guard_player_death(true, T("toast_incapacitated"), 1500)
 
         local store_title = if origin ~= nil then origin.name else "la tienda"
-        local cfg_used = Cargo.resolve_carriable_task_params(item)
         vise.log(string.format(
-            "[food_delivery] DESTINO EDIFICIO | rango=%s | rango_dist=[%.0f m, %.0f m] (%.1f-%.1f km) | dist_real=%.0f m (%.2f km) | candidatos=%d | origen=%s | id=%s | zona=%s | coords=(%.2f, %.2f, %.2f) | '%s'",
-            dest_info.rank_name,
-            dest_info.min_dist,
-            dest_info.max_dist,
-            dest_info.min_dist / 1000.0,
-            dest_info.max_dist / 1000.0,
-            dest_info.real_dist,
-            dest_info.real_dist / 1000.0,
-            dest_info.candidates,
-            dest_info.source,
-            dest_info.id,
-            dest_info.zone,
-            dest_info.x,
-            dest_info.y,
-            dest_info.z,
-            dest_display_name
-        ))
-        vise.log(string.format(
-            "[food_delivery] PICKUP_PACKAGE en %s | rango=%s | vip=%s | carryStyle=%s | prop=%s | carriable_cfg=%d | coords=(%.2f, %.2f, %.2f) | origen_paquete=%s",
+            "[food_delivery] PICKUP_PACKAGE en %s | rango=%s | stops=%d | mod=%s | env=%s(+%.0f%%) | vip=%s | prop1=%s | dest1='%s' | origen_paquete=%s",
             store_title,
             L10n.get_rank_name(cur_rank),
+            #stops,
+            tostring(first_stop.modifier or "none"),
+            env_snap.bonus_key,
+            env_snap.bonus_pct * 100.0,
             tostring(is_vip),
-            item.carryStyle,
-            item.model,
-            cfg_used,
-            pkg_x,
-            pkg_y,
-            pkg_z,
+            first_stop.item.model,
+            first_stop.dest.name,
             pkg_spawn_source
         ))
+        if dest_info ~= nil then
+            vise.log(string.format(
+                "[food_delivery] DESTINO EDIFICIO | rango=%s | dist_real=%.0f m (%.2f km) | zona=%s | '%s'",
+                dest_info.rank_name,
+                dest_info.real_dist,
+                dest_info.real_dist / 1000.0,
+                dest_info.zone,
+                dest1_name
+            ))
+        end
 
-        Hud.show_native_toast(
-            if is_vip then T("toast_new_order_vip") else T("toast_new_order"),
-            T("toast_new_order_body", dist_km, Hud.format_mmss(time_limit_s), L10n.get_order_label(item), dest_display_name),
-            5.5
-        )
+        if is_double then
+            Hud.show_native_toast(
+                T("toast_double_order_title"),
+                T("toast_double_order_body", stops[1].dest.name, stops[2].dest.name, Hud.format_mmss(time_limit_s)),
+                6.0
+            )
+        else
+            Hud.show_native_toast(
+                if is_vip then T("toast_new_order_vip") else T("toast_new_order"),
+                T("toast_new_order_body", dist_km, Hud.format_mmss(time_limit_s), L10n.get_order_label(first_stop.item), first_stop.dest.name),
+                5.5
+            )
+        end
+
+        if first_stop.modifier == "silent" then
+            Hud.show_help_hint(T("toast_mod_silent_title"), T("toast_mod_silent_body"), 5.0)
+        elseif first_stop.modifier == "urgent" then
+            Hud.show_help_hint(T("toast_mod_urgent_title"), T("toast_mod_urgent_body"), 5.0)
+        elseif first_stop.modifier == "curbside" then
+            Hud.show_help_hint(T("toast_mod_curbside_title"), T("toast_mod_curbside_body"), 5.0)
+        end
     end,
     on_tick = function(ctx, dt_ms)
         local dt_s = dt_ms / 1000.0
@@ -4707,44 +4423,39 @@ job:state("PICKUP_PACKAGE", {
             return
         end
 
-        -- Completar spawn asíncrono del prop en el mostrador/suelo interior
-        local task = ctx.data.spawn_task
-        if task ~= nil then
-            local status, ent = task:poll(dt_s)
-            if status == "pending" then
-                return
-            end
-            ctx.data.spawn_task = nil
-            if status == "ready" and ent ~= nil and Entity.is_entity_valid(ent) then
-                ctx.data.prop = ent
-                State.active_prop_ref = ent
-                pcall(vise.native.call, "ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", ent, true, true, false)
-                pcall(
-                    vise.native.call,
-                    "ENTITY::SET_ENTITY_COORDS_NO_OFFSET",
-                    "h,v3,b,b,b,f32->",
-                    ent,
-                    ctx.data.pkg_x,
-                    ctx.data.pkg_y,
-                    ctx.data.pkg_z + 0.05,
-                    false,
-                    false,
-                    false,
-                    0.0
-                )
-                pcall(vise.native.call, "ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", ent, false)
-                pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ent, true)
-
-                local ok_c, rx, ry, rz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ent, false)
-                if ok_c and type(rx) == "number" and type(ry) == "number" and type(rz) == "number" then
-                    ctx.data.pkg_x = rx
-                    ctx.data.pkg_y = ry
-                    ctx.data.pkg_z = rz
-                    Blips.set_package_blip(rx, ry, rz, ctx.data.is_restaurant == true)
+        -- Completar spawn asíncrono de todos los props en mostrador (1 o 2)
+        local p_idx: number = ctx.data.pickup_idx or 1
+        if ctx.data.stops ~= nil then
+            for idx, st in ipairs(ctx.data.stops) do
+                if st.spawn_task ~= nil then
+                    local status, ent = st.spawn_task:poll(dt_s)
+                    if status ~= "pending" then
+                        st.spawn_task = nil
+                        if status == "ready" and ent ~= nil and Entity.is_entity_valid(ent) then
+                            st.prop = ent
+                            pcall(vise.native.call, "ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", ent, true, true, false)
+                            pcall(vise.native.call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ent, st.pkg_x, st.pkg_y, st.pkg_z + 0.05, false, false, false, 0.0)
+                            pcall(vise.native.call, "ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", ent, false)
+                            pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ent, true)
+                            local ok_c, rx, ry, rz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ent, false)
+                            if ok_c and type(rx) == "number" and type(ry) == "number" and type(rz) == "number" then
+                                st.pkg_x, st.pkg_y, st.pkg_z = rx, ry, rz
+                            end
+                            if idx == p_idx then
+                                ctx.data.prop = ent
+                                State.active_prop_ref = ent
+                                ctx.data.pkg_x, ctx.data.pkg_y, ctx.data.pkg_z = st.pkg_x, st.pkg_y, st.pkg_z
+                                Blips.set_package_blip(st.pkg_x, st.pkg_y, st.pkg_z, ctx.data.is_restaurant == true)
+                            end
+                        else
+                            vise.log(string.format("[food_delivery] Prop #%d en mostrador terminó con estado: %s", idx, tostring(status)))
+                        end
+                    end
                 end
-            else
-                vise.log("[food_delivery] Prop en mostrador terminó con estado: " .. tostring(status))
             end
+        end
+        if ctx.data.stops ~= nil and ctx.data.stops[p_idx] ~= nil and ctx.data.stops[p_idx].spawn_task ~= nil then
+            return
         end
 
         local ped = Entity.get_player_ped()
@@ -4785,12 +4496,62 @@ job:state("PICKUP_PACKAGE", {
     end,
 })
 
+-- Función única al guardar un paquete en el maletero (usada tanto por el guardado nativo carriable como por el prompt).
+-- Garantiza que en pedidos dobles NUNCA se salte el paquete 2/2 antes de pasar a `drive_to_drop`.
+function Job.on_package_stowed(ctx: MissionFlow.FlowContext, veh: string?, compact: boolean)
+    if veh ~= nil and Entity.is_entity_valid(veh) then
+        ctx.data.vehicle = veh
+    end
+    local p_idx: number = ctx.data.pickup_idx or 1
+    local total_stops: number = if ctx.data.stops ~= nil then #ctx.data.stops else 1
+    if ctx.data.stops ~= nil and ctx.data.stops[p_idx] ~= nil then
+        ctx.data.stops[p_idx].stowed = true
+        ctx.data.stops[p_idx].prop = ctx.data.prop
+    end
+
+    -- En rutas dobles: mientras falte algún paquete por cargar, volver SIEMPRE a PICKUP_PACKAGE
+    if ctx.data.stops ~= nil and p_idx < total_stops then
+        ctx.data.pickup_idx = p_idx + 1
+        ctx.data.pickup_reentry = true
+        Hud.show_native_toast(T("toast_double_pickup_next_title"), T("toast_double_pickup_next_body"), 4.5)
+        ctx:transition("PICKUP_PACKAGE")
+        return
+    end
+
+    -- Todos los paquetes cargados (1/1 o 2/2): activar parada 1 y salir hacia la entrega
+    if ctx.data.stops ~= nil and ctx.data.stops[1] ~= nil then
+        local st1 = ctx.data.stops[1]
+        ctx.data.stop_index = 1
+        ctx.data.dest = st1.dest
+        ctx.data.item = st1.item
+        ctx.data.prop = st1.prop
+        ctx.data.base_pay = st1.base_pay
+        ctx.data.modifier = st1.modifier
+        ctx.data.is_vip = st1.is_vip == true
+        ctx.data.cargo_integrity = st1.integrity or 100.0
+        State.active_dest_ref = st1.dest
+        State.active_item_ref = st1.item
+        State.active_prop_ref = st1.prop
+        Hud.route_step_label = if total_stops > 1 then string.format("1/%d", total_stops) else nil
+        Hud.order_modifier = st1.modifier
+    end
+    if total_stops > 1 then
+        Hud.show_native_toast(T("toast_double_all_loaded_title"), T("toast_double_all_loaded_body"), 4.5)
+    elseif not compact then
+        Hud.show_native_toast(T("toast_trunk_loaded_title"), T("toast_trunk_loaded_body"), 4.5)
+    else
+        Hud.show_native_toast(T("toast_bike_loaded_title"), T("toast_bike_loaded_body"), 4.5)
+    end
+    ctx:transition("drive_to_drop")
+end
+
 -- Estado 2: Acercarse al maletero del vehículo cargando a dos manos y guardar el paquete
 job:state("load_trunk", {
     on_enter = function(ctx)
         Hud.clear_all_prompts()
         ctx.data.carry_verify_timer = 0.0
         ctx.data.carry_fallback_done = false
+        Hud.update_state_objective(ctx, "load_trunk")
     end,
     on_tick = function(ctx, dt_ms)
         local dt_s = dt_ms / 1000.0
@@ -4824,15 +4585,17 @@ job:state("load_trunk", {
             end
         end
 
-        -- Si el prop se guardó de forma nativa en un vehículo (sistema carriable)
+        -- Si el prop se guardó de forma nativa en un vehículo (sistema carriable): pasar por la MISMA lógica 1/2 -> 2/2
         if ctx.data.prop ~= nil and Cargo.is_prop_stowed_in_vehicle(ctx.data.prop) then
             Hud.hide_context_prompt()
             Cargo.set_carrying_ped_restrictions(ped, false)
+            local stowed_veh: string? = ctx.data.vehicle
             local ok_att, attached_veh = pcall(vise.native.call, "ENTITY::GET_ENTITY_ATTACHED_TO", "h->h", ctx.data.prop)
             if ok_att and Entity.is_entity_valid(attached_veh) then
-                ctx.data.vehicle = attached_veh
+                stowed_veh = attached_veh
             end
-            ctx:transition("drive_to_drop")
+            local is_comp = stowed_veh ~= nil and Cargo.is_compact_open_vehicle(stowed_veh)
+            Job.on_package_stowed(ctx, stowed_veh, is_comp)
             return
         end
 
@@ -4867,18 +4630,18 @@ job:state("load_trunk", {
 
             if Hud.update_context_prompt(prompt_label, tx, ty, tz + 0.55) then
                 Cargo.open_vehicle_trunk(veh)
+                local p_idx: number = ctx.data.pickup_idx or 1
+                local total_stops: number = if ctx.data.stops ~= nil then #ctx.data.stops else 1
+                local slot_off = if total_stops > 1 then (if p_idx == 1 then -0.22 else 0.22) else 0.0
                 if ctx.data.prop ~= nil then
-                    Cargo.stow_prop_in_trunk(ctx.data.prop, veh, ctx.data.item, ped)
+                    Cargo.stow_prop_in_trunk(ctx.data.prop, veh, ctx.data.item, ped, slot_off)
                 else
                     Cargo.set_carrying_ped_restrictions(ped, false)
                 end
                 if not compact then
                     Cargo.schedule_trunk_close(veh)
-                    Hud.show_native_toast(T("toast_trunk_loaded_title"), T("toast_trunk_loaded_body"), 4.5)
-                else
-                    Hud.show_native_toast(T("toast_bike_loaded_title"), T("toast_bike_loaded_body"), 4.5)
                 end
-                ctx:transition("drive_to_drop")
+                Job.on_package_stowed(ctx, veh, compact)
             end
         else
             Hud.hide_context_prompt()
@@ -4893,16 +4656,31 @@ job:state("load_trunk", {
 job:state("drive_to_drop", {
     on_enter = function(ctx)
         Hud.clear_all_prompts()
+        ctx.data.cargo_last_veh = nil
+        ctx.data.cargo_last_vel = nil
         ctx.data.cargo_last_speed = nil
         ctx.data.cargo_last_body_hp = nil
+        ctx.data.cargo_last_engine_hp = nil
         ctx.data.cargo_impact_cooldown = 0.0
+        ctx.data.curbside_wait_elapsed = 0.0
+        ctx.data.curbside_fallback_done = false
+        ctx.data.curbside_reissue_timer = 0.0
         local dest: MapPoint = ctx.data.dest
         Blips.set_delivery_blip(dest)
+
+        -- En pedidos dobles (1/2), mostrar un segundo blip más pequeño/discreto en la parada 2/2
+        local s_idx: number = ctx.data.stop_index or 1
+        if ctx.data.stops ~= nil and s_idx < #ctx.data.stops then
+            Blips.set_secondary_delivery_blip(ctx.data.stops[s_idx + 1].dest)
+        else
+            Blips.clear_secondary_delivery_blip()
+        end
 
         -- Detección 2D pura (sin restricción de altura Z) para llegar a la vivienda
         ctx.data.drop_zone = WorldNav.ZoneWatch.new(dest.x, dest.y, dest.z, CFG.DROP_ARRIVE_RADIUS_M, CFG.DROP_ARRIVE_RADIUS_M + 8.0, {
             use_2d = true,
         })
+        Hud.update_state_objective(ctx, "drive_to_drop")
     end,
     on_tick = function(ctx, dt_ms)
         local dt_s = dt_ms / 1000.0
@@ -4915,6 +4693,7 @@ job:state("drive_to_drop", {
         if Cargo.tick_cargo_damage(ctx, dt_s) then
             return
         end
+        Hud.update_state_objective(ctx, "drive_to_drop")
 
         local ped = Entity.get_player_ped()
         local ok_pos, px, py, pz = WorldNav.player_coords()
@@ -4932,24 +4711,114 @@ job:state("drive_to_drop", {
             vise.log(string.format("[food_delivery] Altura Z de '%s' nivelada al suelo real: z=%.2f", dest.name, dest.z))
         end
 
-        -- Spawnear NPC cliente pacífico esperando en el destino al entrar en <= 60.0 m (2D)
+        -- Spawnear NPC cliente pacífico esperando en el destino al entrar en <= 60.0 m (2D; omitido en "silent")
         Customer.maybe_spawn_customer_npc(ctx, px, py, pz, dt_s)
         Customer.keep_customer_facing_player(ctx, px, py, pz, dt_s)
 
         Customer.log_dest_proximity_debug("drive_to_drop", ped, px, py, pz, dest, ctx.data.prop, dt_s)
 
+        -- Modificador "curbside": al frenar cerca (<= 22 m, <= 3.0 m/s), el cliente camina al vehículo para entrega directa
         local zone: WorldNav.ZoneWatchObject = ctx.data.drop_zone
         local zstate = zone:update(px, py, pz)
+        if ctx.data.modifier == "curbside" and not ctx.data.curbside_fallback_done and (zstate == "entered" or zstate == "inside") then
+            local in_veh = Entity.is_player_in_any_vehicle(ped)
+            local speed_mps = 0.0
+            local target_ent: string = ped
+            if in_veh then
+                local ok_v, cur_v = pcall(vise.native.call, "PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+                if ok_v and Entity.is_entity_valid(cur_v) then
+                    target_ent = cur_v
+                end
+            end
+            local ok_sp, sp = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", target_ent)
+            if ok_sp and type(sp) == "number" then
+                speed_mps = sp
+            end
+
+            if speed_mps <= 3.0 then
+                ctx.data.curbside_wait_elapsed = (ctx.data.curbside_wait_elapsed or 0.0) + dt_s
+                if Entity.is_entity_valid(ctx.data.customerPed) then
+                    local cped = ctx.data.customerPed :: string
+                    ctx.data.curbside_reissue_timer = (ctx.data.curbside_reissue_timer or 0.0) - dt_s
+                    if ctx.data.curbside_reissue_timer <= 0.0 then
+                        ctx.data.curbside_reissue_timer = 2.5
+                        pcall(vise.native.call, "TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", cped, target_ent, 8000, 2.2, 1.5)
+                    end
+
+                    local ok_cc, cx, cy, cz = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", cped, false)
+                    if ok_cc and type(cx) == "number" and type(cy) == "number" and type(cz) == "number" then
+                        local d_npc = Entity.dist_2d_xy(px, py, cx, cy)
+                        if d_npc <= CFG.MODIFIER_CURBSIDE_RADIUS_M then
+                            if Hud.update_context_prompt(T("prompt_curbside_deliver"), cx, cy, cz + 0.85) then
+                                local env_pct = if State.active_route_info ~= nil then (State.active_route_info.env_pct or 0.0) else 0.0
+                                local cur_rank = Prog.get_current_rank()
+                                local pay = State.world_mod.compute_stop_payout({
+                                    cfg = CFG,
+                                    raw_base_pay = ctx.data.base_pay,
+                                    route_elapsed_s = ctx.data.route_elapsed_s,
+                                    time_limit_s = ctx.data.time_limit_s or CFG.DELIVERY_MIN_LIMIT_S,
+                                    cargo_integrity = ctx.data.cargo_integrity or 100.0,
+                                    modifier = ctx.data.modifier,
+                                    env_bonus_pct = env_pct,
+                                    is_vip = ctx.data.is_vip == true,
+                                    cur_rank = cur_rank,
+                                    next_streak = Prog.progression.streak + 1,
+                                    streak_pct = Prog.get_streak_bonus_pct(Prog.progression.streak + 1),
+                                })
+                                ctx.data.final_base_pay = pay.base_pay
+                                ctx.data.final_tip = pay.tip
+                                ctx.data.final_modifier_bonus = pay.modifier_bonus
+                                ctx.data.final_env_bonus = pay.env_bonus
+                                ctx.data.final_rank_bonus = pay.rank_bonus
+                                ctx.data.final_streak_bonus = pay.streak_bonus
+                                ctx.data.final_xp = pay.xp_gain
+                                ctx.data.final_cargo_integrity = pay.integrity
+                                ctx.data.final_total = pay.total
+                                ctx.data.delivery_tier = pay.delivery_tier
+                                -- Retirar prop del maletero y entregar en mano al cliente (sin knock_door)
+                                if ctx.data.prop ~= nil then
+                                    Entity.delete_object_safe(ctx.data.prop)
+                                    ctx.data.prop = nil
+                                    State.active_prop_ref = nil
+                                end
+                                Hud.hide_context_prompt()
+                                ctx:transition("drop_settle")
+                                return
+                            end
+                        else
+                            Hud.hide_context_prompt()
+                        end
+                    end
+                end
+
+                -- Fallback de seguridad si el cliente no llega tras MODIFIER_CURBSIDE_WAIT_S
+                if ctx.data.curbside_wait_elapsed >= CFG.MODIFIER_CURBSIDE_WAIT_S then
+                    ctx.data.curbside_fallback_done = true
+                    Hud.hide_context_prompt()
+                    Hud.show_native_toast(T("toast_curbside_fallback_title"), T("toast_curbside_fallback_body"), 4.0)
+                end
+            else
+                Hud.hide_context_prompt()
+            end
+        end
+
         if (zstate == "entered" or zstate == "inside") and not Entity.is_player_in_any_vehicle(ped) then
+            Hud.hide_context_prompt()
             ctx:transition("unload_trunk")
         end
+    end,
+    on_exit = function(_ctx)
+        Hud.clear_all_prompts()
     end,
 })
 
 -- Estado 4: Abrir maletero y sacar el pedido al llegar al domicilio
 job:state("unload_trunk", {
-    on_enter = function(_ctx)
+    on_enter = function(ctx)
         Hud.clear_all_prompts()
+        ctx.data.prop_respawn_task = nil
+        ctx.data.prop_respawn_attach_ped = false
+        Hud.update_state_objective(ctx, "unload_trunk")
     end,
     on_tick = function(ctx, dt_ms)
         local dt_s = dt_ms / 1000.0
@@ -4965,12 +4834,43 @@ job:state("unload_trunk", {
             return
         end
 
+        -- Si el prop 2/2 se perdió por streaming/distancia, re-spawnearlo automáticamente para entrega física real
+        if ctx.data.prop_respawn_task ~= nil then
+            local status, ent = ctx.data.prop_respawn_task:poll(dt_s)
+            if status ~= "pending" then
+                ctx.data.prop_respawn_task = nil
+                if status == "ready" and ent ~= nil and Entity.is_entity_valid(ent) then
+                    ctx.data.prop = ent
+                    State.active_prop_ref = ent
+                    local s_idx: number = ctx.data.stop_index or 1
+                    if ctx.data.stops ~= nil and ctx.data.stops[s_idx] ~= nil then
+                        ctx.data.stops[s_idx].prop = ent
+                    end
+                    if ctx.data.prop_respawn_attach_ped then
+                        ctx.data.prop_respawn_attach_ped = false
+                        ctx.data.carry_verify_timer = 0.0
+                        ctx.data.carry_fallback_done = false
+                        Cargo.start_two_handed_carry(ent, ped, ctx.data.item)
+                        ctx:transition("deliver_door")
+                        return
+                    elseif ctx.data.vehicle ~= nil and Entity.is_entity_valid(ctx.data.vehicle) then
+                        Cargo.stow_prop_in_trunk(ent, ctx.data.vehicle, ctx.data.item, nil, 0.0)
+                    end
+                elseif ctx.data.prop_respawn_attach_ped then
+                    ctx.data.prop_respawn_attach_ped = false
+                    ctx:transition("deliver_door")
+                    return
+                end
+            end
+            return
+        end
+
         local dest: MapPoint = ctx.data.dest
         Customer.maybe_spawn_customer_npc(ctx, px, py, pz, dt_s)
         Customer.keep_customer_facing_player(ctx, px, py, pz, dt_s)
         Customer.log_dest_proximity_debug("unload_trunk", ped, px, py, pz, dest, ctx.data.prop, dt_s)
 
-        if ctx.data.prop ~= nil and Cargo.is_player_carrying_prop(ctx.data.prop, ped) then
+        if ctx.data.prop ~= nil and Entity.is_entity_valid(ctx.data.prop) and Cargo.is_player_carrying_prop(ctx.data.prop, ped) then
             Hud.hide_context_prompt()
             ctx:transition("deliver_door")
             return
@@ -4985,6 +4885,24 @@ job:state("unload_trunk", {
             Hud.hide_context_prompt()
             ctx:transition("deliver_door")
             return
+        end
+
+        -- Asegurar que el prop de esta parada sigue vivo en el maletero; si desapareció por streaming, recrearlo
+        if (ctx.data.prop == nil or not Entity.is_entity_valid(ctx.data.prop)) and ctx.data.item ~= nil then
+            local ok_t0, rx, ry, rz = Cargo.get_trunk_world_pos(veh)
+            local req_id = ViseHelpers.create_object_tracked(
+                ctx.data.item.model,
+                if ok_t0 then rx else px,
+                if ok_t0 then ry else py,
+                (if ok_t0 then rz else pz) + 0.2,
+                true
+            )
+            if req_id > 0 then
+                ctx.data.prop_respawn_task = ViseHelpers.new_tracked_spawn(req_id, 4.0)
+                ctx.data.prop_respawn_attach_ped = false
+                vise.log("[food_delivery] Re-spawneando prop perdido en maletero para parada actual: " .. tostring(ctx.data.item.model))
+                return
+            end
         end
 
         local ok_t, tx, ty, tz = Cargo.get_trunk_world_pos(veh)
@@ -5007,21 +4925,35 @@ job:state("unload_trunk", {
 
             if Hud.update_context_prompt(prompt_label, tx, ty, tz + 0.55) then
                 Cargo.open_vehicle_trunk(veh)
-                if ctx.data.prop ~= nil then
-                    ctx.data.carry_verify_timer = 0.0
-                    ctx.data.carry_fallback_done = false
-                    Cargo.start_two_handed_carry(ctx.data.prop, ped, ctx.data.item)
-                end
                 if not compact then
                     Cargo.schedule_trunk_close(veh)
                 end
-                ctx:transition("deliver_door")
+                if ctx.data.prop ~= nil and Entity.is_entity_valid(ctx.data.prop) then
+                    ctx.data.carry_verify_timer = 0.0
+                    ctx.data.carry_fallback_done = false
+                    Cargo.start_two_handed_carry(ctx.data.prop, ped, ctx.data.item)
+                    ctx:transition("deliver_door")
+                elseif ctx.data.item ~= nil then
+                    local req_id = ViseHelpers.create_object_tracked(ctx.data.item.model, tx, ty, tz + 0.2, true)
+                    if req_id > 0 then
+                        ctx.data.prop_respawn_task = ViseHelpers.new_tracked_spawn(req_id, 4.0)
+                        ctx.data.prop_respawn_attach_ped = true
+                    else
+                        ctx:transition("deliver_door")
+                    end
+                else
+                    ctx:transition("deliver_door")
+                end
             end
         else
             Hud.hide_context_prompt()
         end
     end,
-    on_exit = function(_ctx)
+    on_exit = function(ctx)
+        if ctx.data.prop_respawn_task ~= nil then
+            pcall(function() ctx.data.prop_respawn_task:release() end)
+            ctx.data.prop_respawn_task = nil
+        end
         Hud.clear_all_prompts()
     end,
 })
@@ -5032,6 +4964,7 @@ job:state("deliver_door", {
         Hud.clear_all_prompts()
         ctx.data.carry_verify_timer = 0.0
         ctx.data.carry_fallback_done = false
+        Hud.update_state_objective(ctx, "deliver_door")
     end,
     on_tick = function(ctx, dt_ms)
         local dt_s = dt_ms / 1000.0
@@ -5039,6 +4972,7 @@ job:state("deliver_door", {
         if expired then
             return
         end
+        Hud.update_state_objective(ctx, "deliver_door")
 
         local ped = Entity.get_player_ped()
         local ok_pos, px, py, pz = WorldNav.player_coords()
@@ -5084,65 +5018,35 @@ job:state("deliver_door", {
         if dist2d <= CFG.DOOR_HANDOFF_RADIUS_M and not Entity.is_player_in_any_vehicle(ped) then
             -- Aviso nativo + barra de progreso garantizados en teclado y mando PS5/Xbox
             if Hud.update_hold_drop_prompt(dt_s, px, py, pz + 0.85, dest.name) then
-                local raw_base_pay: number = ctx.data.base_pay
-                local limit_s: number = ctx.data.time_limit_s or CFG.DELIVERY_MIN_LIMIT_S
-                local remaining_s = math.max(0, math.ceil(limit_s - ctx.data.route_elapsed_s))
-                local tip_cutoff = limit_s * CFG.TIP_TIME_RATIO
-                local raw_tip = 0
-                if ctx.data.route_elapsed_s <= tip_cutoff then
-                    local speed_ratio = math.max(0.0, math.min(1.0, (tip_cutoff - ctx.data.route_elapsed_s) / math.max(1.0, tip_cutoff)))
-                    raw_tip = math.floor(25 + speed_ratio * (CFG.MAX_SPEED_TIP - 25))
-                end
+                local env_pct = if State.active_route_info ~= nil then (State.active_route_info.env_pct or 0.0) else 0.0
+                local cur_rank = Prog.get_current_rank()
+                local pay = State.world_mod.compute_stop_payout({
+                    cfg = CFG,
+                    raw_base_pay = ctx.data.base_pay,
+                    route_elapsed_s = ctx.data.route_elapsed_s,
+                    time_limit_s = ctx.data.time_limit_s or CFG.DELIVERY_MIN_LIMIT_S,
+                    cargo_integrity = ctx.data.cargo_integrity or 100.0,
+                    modifier = ctx.data.modifier,
+                    env_bonus_pct = env_pct,
+                    is_vip = ctx.data.is_vip == true,
+                    cur_rank = cur_rank,
+                    next_streak = Prog.progression.streak + 1,
+                    streak_pct = Prog.get_streak_bonus_pct(Prog.progression.streak + 1),
+                })
 
-                -- Escala de pago y propina según la integridad de la carga (0-100%)
-                local integrity: number = if CFG.ENABLE_CARGO_DAMAGE
-                    then math.clamp(ctx.data.cargo_integrity or 100.0, 0.0, 100.0)
-                    else 100.0
-                local base_pay = raw_base_pay
-                local tip = raw_tip
-                if CFG.ENABLE_CARGO_DAMAGE then
-                    if integrity < 50.0 then
-                        tip = 0
-                        local base_scale = 0.70 + 0.30 * (integrity / 50.0)
-                        base_pay = math.max(1, math.floor(raw_base_pay * base_scale + 0.5))
-                    elseif integrity < 85.0 then
-                        local tip_scale = math.clamp((integrity - 40.0) / 45.0, 0.22, 1.0)
-                        tip = math.floor(raw_tip * tip_scale + 0.5)
-                    end
-                end
+                ctx.data.final_base_pay = pay.base_pay
+                ctx.data.final_tip = pay.tip
+                ctx.data.final_modifier_bonus = pay.modifier_bonus
+                ctx.data.final_env_bonus = pay.env_bonus
+                ctx.data.final_rank_bonus = pay.rank_bonus
+                ctx.data.final_streak_bonus = pay.streak_bonus
+                ctx.data.final_xp = pay.xp_gain
+                ctx.data.final_cargo_integrity = pay.integrity
+                ctx.data.final_total = pay.total
+                ctx.data.delivery_tier = pay.delivery_tier
 
-                local rank_bonus = 0
-                local streak_bonus = 0
-                local xp_gain = 0
-                if CFG.ENABLE_PROGRESSION then
-                    local cur_rank = Prog.get_current_rank()
-                    local tip_ref = if tip > 0 then tip else CFG.PROGRESSION_BASE_TIP_REF
-                    local next_streak = Prog.progression.streak + 1
-                    local streak_pct = Prog.get_streak_bonus_pct(next_streak)
-                    rank_bonus = math.floor(tip_ref * cur_rank.tipBonusPct + 0.5)
-                    streak_bonus = math.floor(tip_ref * streak_pct + 0.5)
-                    xp_gain = CFG.XP_BASE_PER_DELIVERY
-                        + (if tip > 0 then CFG.XP_FAST_BONUS else 0)
-                        + (if ctx.data.is_vip then CFG.XP_VIP_BONUS else 0)
-                end
-
-                local delivery_tier = "normal"
-                if remaining_s < 30 then
-                    delivery_tier = "barely"
-                elseif tip >= 50 or (ctx.data.route_elapsed_s <= (limit_s * 0.45) and integrity >= 70.0) then
-                    delivery_tier = "fast"
-                end
-
-                ctx.data.final_base_pay = base_pay
-                ctx.data.final_tip = tip
-                ctx.data.final_rank_bonus = rank_bonus
-                ctx.data.final_streak_bonus = streak_bonus
-                ctx.data.final_xp = xp_gain
-                ctx.data.final_cargo_integrity = integrity
-                ctx.data.final_total = base_pay + tip + rank_bonus + streak_bonus
-                ctx.data.delivery_tier = delivery_tier
-
-                if CFG.ENABLE_DOOR_KNOCK_ANIM then
+                -- Entrega silenciosa salta knock_door y deja el paquete directamente en la puerta
+                if CFG.ENABLE_DOOR_KNOCK_ANIM and ctx.data.modifier ~= "silent" then
                     ctx:transition("knock_door")
                 else
                     Cargo.drop_package_in_front_of_player(ctx, ped)
@@ -5299,12 +5203,16 @@ job:state("knock_door", {
 -- Estado 6: Reacción y voz ambiental nativa del NPC cliente al recibir el pedido, despedida y cobro
 job:state("drop_settle", {
     on_enter = function(ctx)
-        Hud.clear_timer_hud()
+        local has_more_stops = ctx.data.stops ~= nil and (ctx.data.stop_index or 1) < #ctx.data.stops
+        if not has_more_stops then
+            Hud.clear_timer_hud()
+        end
         Hud.clear_all_prompts()
         ctx.data.settle_elapsed = 0.0
         ctx.data.customer_gesture_done = false
 
-        local has_customer = CFG.ENABLE_CUSTOMER_NPC and Entity.is_entity_valid(ctx.data.customerPed)
+        local is_silent = ctx.data.modifier == "silent"
+        local has_customer = (not is_silent) and CFG.ENABLE_CUSTOMER_NPC and Entity.is_entity_valid(ctx.data.customerPed)
         local ok_p, px, py, pz = WorldNav.player_coords()
         local dist_to_drop = math.huge
         if has_customer then
@@ -5402,16 +5310,29 @@ job:state("drop_settle", {
             local total: number = ctx.data.final_total or 0
             local base_pay: number = ctx.data.final_base_pay or total
             local tip: number = ctx.data.final_tip or 0
+            local mod_bonus: number = ctx.data.final_modifier_bonus or 0
+            local env_bonus: number = ctx.data.final_env_bonus or 0
             local rank_bonus: number = ctx.data.final_rank_bonus or 0
             local streak_bonus: number = ctx.data.final_streak_bonus or 0
             local xp_gain: number = ctx.data.final_xp or 0
             local paid_ok, bank_paid, wallet_paid = Entity.award_cash(total)
+
+            local s_idx: number = ctx.data.stop_index or 1
+            local total_stops: number = if ctx.data.stops ~= nil then #ctx.data.stops else 1
+            local has_next_stop = ctx.data.stops ~= nil and s_idx < total_stops
+            ctx.data.route_base_pay_sum = (ctx.data.route_base_pay_sum or 0) + base_pay
+            if ctx.data.stops ~= nil and ctx.data.stops[s_idx] ~= nil then
+                ctx.data.stops[s_idx].prop = nil
+            end
 
             -- Cobro + progresión + toast de entrega sin terminar el turno
             Job.finalize_delivered_order({
                 total = total,
                 base_pay = base_pay,
                 tip = tip,
+                modifier_bonus = mod_bonus,
+                env_bonus = env_bonus,
+                modifier = ctx.data.modifier,
                 rank_bonus = rank_bonus,
                 streak_bonus = streak_bonus,
                 xp_gain = xp_gain,
@@ -5420,7 +5341,92 @@ job:state("drop_settle", {
                 paid_ok = paid_ok,
                 bank_paid = bank_paid,
                 wallet_paid = wallet_paid,
+                keep_route_hud = has_next_stop,
             })
+
+            Customer.cleanup_customer_spawn_state(ctx)
+
+            -- Encadenamiento 1/2 -> 2/2 en pedidos dobles: refresco completo de datos, integridad y clima real
+            if has_next_stop then
+                local next_idx = s_idx + 1
+                local st_next = ctx.data.stops[next_idx]
+                local fresh_env = State.world_mod.poll_environment(CFG)
+                State.env_snapshot = fresh_env
+                State.env_poll_timer = 0.0
+                st_next.env_pct = fresh_env.bonus_pct
+                st_next.env_key = fresh_env.bonus_key
+
+                ctx.data.stop_index = next_idx
+                ctx.data.dest = st_next.dest
+                ctx.data.item = st_next.item
+                ctx.data.prop = st_next.prop
+                ctx.data.base_pay = st_next.base_pay
+                ctx.data.modifier = st_next.modifier
+                ctx.data.is_vip = st_next.is_vip == true
+                ctx.data.cargo_integrity = st_next.integrity or 100.0
+                ctx.data.cargo_impact_cooldown = 0.0
+                ctx.data.cargo_toast_cooldown = 0.0
+                ctx.data.cargo_warned_70 = false
+                ctx.data.cargo_warned_35 = false
+                ctx.data.cargo_warned_10 = false
+                ctx.data.cargo_last_veh = nil
+                ctx.data.cargo_last_vel = nil
+                ctx.data.cargo_last_speed = nil
+                ctx.data.cargo_last_body_hp = nil
+                ctx.data.cargo_last_engine_hp = nil
+                ctx.data.dest_ground_snapped = false
+                ctx.data.customer_spawn_started = false
+                ctx.data.customer_spawn = nil
+                ctx.data.customerPed = nil
+                ctx.data.customer_speech_played = false
+                ctx.data.curbside_wait_elapsed = 0.0
+                ctx.data.curbside_fallback_done = false
+                ctx.data.curbside_reissue_timer = 0.0
+
+                State.active_dest_ref = st_next.dest
+                State.active_item_ref = st_next.item
+                State.active_prop_ref = st_next.prop
+                State.active_route_info = {
+                    stop_index = next_idx,
+                    total_stops = total_stops,
+                    modifier = st_next.modifier,
+                    env_pct = fresh_env.bonus_pct,
+                    env_key = fresh_env.bonus_key,
+                }
+                Hud.timer_hud_visible = true
+                Hud.cargo_hud_visible = CFG.ENABLE_CARGO_DAMAGE
+                Hud.cargo_hud_integrity = ctx.data.cargo_integrity
+                Hud.order_is_vip = ctx.data.is_vip
+                Hud.route_step_label = string.format("%d/%d", next_idx, total_stops)
+                Hud.order_modifier = st_next.modifier
+                Hud.env_bonus_label = State.world_mod.format_env_badge(T, fresh_env.bonus_key, fresh_env.bonus_pct)
+                Blips.clear_secondary_delivery_blip()
+                Hud.show_native_toast(T("toast_double_stop_done_title"), T("toast_double_stop_done_body", st_next.dest.name), 4.5)
+                ctx:transition("drive_to_drop")
+                return
+            end
+
+            -- Al terminar 2/2 (o 1/1): limpiar por completo objetivos, contadores y timers antes del siguiente local
+            Hud.clear_timer_hud()
+            Hud.clear_native_objective()
+
+            -- Bonus de ruta doble al completar 2/2
+            if total_stops >= 2 then
+                local route_sum: number = ctx.data.route_base_pay_sum or base_pay
+                local dbl_bonus = math.floor(route_sum * CFG.DOUBLE_ROUTE_BONUS_PCT + 0.5)
+                local dbl_xp = if CFG.ENABLE_PROGRESSION then CFG.XP_DOUBLE_BONUS else 0
+                if dbl_bonus > 0 then
+                    Entity.award_cash(dbl_bonus)
+                    State.shift_earnings += dbl_bonus
+                    Prog.progression.totalEarnings += dbl_bonus
+                end
+                if dbl_xp > 0 then
+                    Prog.progression.reputation += dbl_xp
+                end
+                Prog.save_progression()
+                Hud.show_native_toast(T("toast_double_bonus_title"), T("toast_double_bonus_body", dbl_bonus, dbl_xp), 5.0)
+                vise.log(string.format("[food_delivery] Bonus ruta doble 2/2: +$%d (+%d XP)", dbl_bonus, dbl_xp))
+            end
 
             -- Encadenar automáticamente el siguiente local de recogida (evitando repetir el último)
             local last_origin: PickupPoint? = ctx.data.origin
@@ -5433,11 +5439,9 @@ job:state("drop_settle", {
             end
             State.active_dest_ref = nil
             State.active_item_ref = nil
-            Customer.cleanup_customer_spawn_state(ctx)
-            if ctx.data.spawn_task ~= nil then
-                ctx.data.spawn_task:release()
-                ctx.data.spawn_task = nil
-            end
+            State.active_route_info = nil
+            Blips.clear_secondary_delivery_blip()
+            Job.cleanup_all_stop_props(ctx)
 
             local next_pt = Prog.pick_next_pickup_store(last_store_id, ref_x, ref_y)
             if next_pt ~= nil then
@@ -5475,6 +5479,10 @@ job:state("go_to_next_pickup", {
 
         local ok_p, px, py = WorldNav.player_coords()
         local dist_km = if ok_p then (Entity.dist_2d_xy(px, py, next_pt.x, next_pt.y) / 1000.0) else 0.0
+        Hud.shift_hint_visible = true
+        Hud.shift_hint_store_name = next_pt.name
+        Hud.shift_hint_dist_km = dist_km
+        Hud.update_state_objective(ctx, "go_to_next_pickup")
         vise.log(string.format(
             "[food_delivery] Turno continuo -> go_to_next_pickup: '%s' (%s, id=%s) a %.2f km (%.2f, %.2f, %.2f)",
             next_pt.name,
@@ -5503,6 +5511,9 @@ job:state("go_to_next_pickup", {
         end
 
         local dist_store = Entity.dist_2d_xy(px, py, next_pt.x, next_pt.y)
+        Hud.shift_hint_visible = true
+        Hud.shift_hint_store_name = next_pt.name
+        Hud.shift_hint_dist_km = dist_store / 1000.0
         if not ctx.data.next_pickup_toast_shown and ctx.data.next_pickup_elapsed >= CFG.NEXT_PICKUP_TOAST_DELAY_S then
             ctx.data.next_pickup_toast_shown = true
             Hud.show_native_toast(
@@ -5524,6 +5535,7 @@ job:state("go_to_next_pickup", {
             end
 
             if effective_d <= CFG.PICKUP_RADIUS_M then
+                Hud.clear_shift_hint()
                 Blips.clear_next_pickup_blip()
                 State.pending_pickup_point = next_pt
                 ctx.data.next_pickup_point = nil
@@ -5532,6 +5544,7 @@ job:state("go_to_next_pickup", {
         end
     end,
     on_exit = function(_ctx)
+        Hud.clear_shift_hint()
         Blips.clear_next_pickup_blip()
     end,
 })
@@ -5542,13 +5555,20 @@ job:state("go_to_next_pickup", {
 vise.on_unload(function(_reason: string)
     State.order_generation += 1
     Hud.clear_timer_hud()
+    Hud.clear_shift_hint()
+    Hud.stats_panel_open = false
+    Hud.stats_close_guard_pad = false
+    Hud.ui_suppressed = false
     Hud.clear_all_prompts()
     Blips.hide_pickup_blips()
     Blips.clear_package_blip()
     Blips.clear_delivery_blip()
+    Blips.clear_secondary_delivery_blip()
     Blips.clear_next_pickup_blip()
+    State.active_route_info = nil
     Customer.delete_customer_ped_safe(State.active_customer_ped)
     Customer.cast:cleanup("delete")
+    Job.cleanup_work_vehicle(true)
     Uniform.restore_saved_work_uniform(true)
     local ped = Entity.get_player_ped()
     if ped ~= nil then
@@ -5557,153 +5577,25 @@ vise.on_unload(function(_reason: string)
     GameUI.close_all()
 end)
 
--- Volcado completo de depuración al pulsar [Home]
+-- Volcado completo de depuración al pulsar [Home] (delegado a `food_delivery_ui.luau`)
 function Job.dump_debug_diagnostics()
-    local synced = Blips.scan_dynamic_map_blips()
-    local st_name = if job:is_running() then tostring(job:current_state() or "running") else "IDLE"
-    local m_cnt, r_cnt = Data.count_pickup_categories()
-    local cur_rank = Prog.get_current_rank()
-    local streak_pct = math.floor(Prog.get_streak_bonus_pct(Prog.progression.streak) * 100.0 + 0.5)
-    vise.log("================ [food_delivery] DEPURACIÓN ================")
-    vise.log(string.format(
-        "Estado: %s (status=%s) | Tiendas cesta: %d | Restaurantes tenedor/cuchillo: %d | Total: %d | Blips mundo sincronizados: %d",
-        st_name,
-        tostring(job:status()),
-        m_cnt,
-        r_cnt,
-        #Data.PICKUP_POINTS,
-        synced
-    ))
-    Uniform.dump_current_player_outfit_to_log()
-    local cur_min_d, cur_max_d = Prog.get_rank_distance_range(cur_rank)
-    vise.log(string.format(
-        "Progresión (enabled=%s, storage=%s, lang=%s, debug_logs=%s): completedDeliveries=%d | rank=%s (dist=[%.0f, %.0f] m, pago x%.2f, propina +%.0f%%) | streak=%d (+%d%%) | reputation=%d XP",
-        tostring(CFG.ENABLE_PROGRESSION),
-        Prog.progression_storage_mode,
-        L10n.active_lang,
-        tostring(CFG.DEBUG_LOGS),
-        Prog.progression.completedDeliveries,
-        L10n.get_rank_name(cur_rank),
-        cur_min_d,
-        cur_max_d,
-        cur_rank.basePayMult,
-        cur_rank.tipBonusPct * 100.0,
-        Prog.progression.streak,
-        streak_pct,
-        Prog.progression.reputation
-    ))
-    if Prog.last_dest_gen_info ~= nil then
-        local di = Prog.last_dest_gen_info
-        vise.log(string.format(
-            "Último destino edificio: rango=%s | [%.0f m, %.0f m] | dist_real=%.0f m (%.2f km) | candidatos=%d | origen=%s | id=%s | zona=%s | coords=(%.2f, %.2f, %.2f) | '%s' | historial_recientes=%d",
-            di.rank_name,
-            di.min_dist,
-            di.max_dist,
-            di.real_dist,
-            di.real_dist / 1000.0,
-            di.candidates,
-            di.source,
-            di.id,
-            di.zone,
-            di.x,
-            di.y,
-            di.z,
-            di.name,
-            #Prog.recentDeliveryIds
-        ))
-    end
-    vise.log(string.format(
-        "Prompt inicio nativo: activo=%s (modo=%s) | X mando=pad_is_down(A) + [0x8FFC75D6, 0x7DCA9C75, 0x37933367, 0x43DBF61F, 0xC7B5340A] | teclas_PC=%s/%s | hold=%.1fs | radio=%.1f m",
-        tostring(Hud.active_start_prompt_id ~= nil),
-        tostring(Hud.active_start_prompt_mode or "ninguno"),
-        Controls.get_pc_key_label(CFG.START_JOB_KEY_PC),
-        Controls.get_pc_key_label(CFG.START_JOB_KEY_PC_ALT),
-        CFG.START_JOB_HOLD_TIME,
-        CFG.PICKUP_RADIUS_M
-    ))
-
-    local ok_p, px, py, pz = WorldNav.player_coords()
-    if ok_p then
-        local near_pt, near_d = Prog.find_nearest_pickup(px, py)
-        if near_pt ~= nil then
-            local d3 = WorldNav.dist3d(px, py, pz, near_pt.x, near_pt.y, near_pt.z)
-            local has_counter = near_pt.pickupCoords ~= nil or Data.CUSTOM_PICKUP_COORDS[near_pt.id] ~= nil
-            vise.log(string.format(
-                "Jugador: (%.2f, %.2f, %.2f) | Más cercano: %s [%s, id=%s, sprite=0x%08X] | dist2D=%.2f m, dist3D=%.2f m (radio=%.1f m, dentro=%s, pickupCoords=%s)",
-                px,
-                py,
-                pz,
-                near_pt.name,
-                near_pt.kind,
-                near_pt.id,
-                near_pt.sprite,
-                near_d,
-                d3,
-                CFG.PICKUP_RADIUS_M,
-                tostring(near_d <= CFG.PICKUP_RADIUS_M),
-                if has_counter then "definidas" else "respaldo_1.5m"
-            ))
-            -- Líneas listas para copiar cuando te pones delante del mostrador de esta tienda
-            vise.log(string.format(
-                'Mostrador (pegar en CUSTOM_PICKUP_COORDS de food_delivery.luau): ["%s"] = { %.2f, %.2f, %.2f }, -- %s',
-                near_pt.id,
-                px,
-                py,
-                pz,
-                near_pt.name
-            ))
-            vise.log(string.format(
-                "Mostrador (campo pickupCoords en food_delivery_locations.luau): pickupCoords = { %.2f, %.2f, %.2f },",
-                px,
-                py,
-                pz
-            ))
-        else
-            vise.log(string.format("Jugador: (%.2f, %.2f, %.2f) | Sin puntos de recogida.", px, py, pz))
-        end
-
-        if job:is_running() and State.active_dest_ref ~= nil then
-            local ped = Entity.get_player_ped()
-            local d2 = Entity.dist_2d_xy(px, py, State.active_dest_ref.x, State.active_dest_ref.y)
-            local carrying = ped ~= nil and State.active_prop_ref ~= nil and Cargo.is_player_carrying_prop(State.active_prop_ref, ped)
-            local in_veh = ped ~= nil and Entity.is_player_in_any_vehicle(ped)
-            local prop_model = if State.active_item_ref ~= nil then State.active_item_ref.model else "ninguno"
-            vise.log(string.format(
-                "DESTINO ACTIVO: '%s' | estado=%s | dist2D=%.2f m (radio=%.1f m, dentro=%s) | en_mano=%s | en_veh=%s | prop=%s | dest=(%.2f, %.2f, %.2f)",
-                State.active_dest_ref.name,
-                st_name,
-                d2,
-                CFG.DOOR_HANDOFF_RADIUS_M,
-                tostring(d2 <= CFG.DOOR_HANDOFF_RADIUS_M),
-                tostring(carrying),
-                tostring(in_veh),
-                prop_model,
-                State.active_dest_ref.x,
-                State.active_dest_ref.y,
-                State.active_dest_ref.z
-            ))
-        end
-    else
-        vise.log("Jugador: coordenadas no disponibles.")
-    end
-
-    vise.log(string.format("Blips detectados/activos (%d):", #Blips.detected_runtime_blips))
-    for i, b in ipairs(Blips.detected_runtime_blips) do
-        vise.log(string.format(
-            "  #%02d [%s] id=%d sprite=0x%08X (%s) '%s' coords=(%.2f, %.2f, %.2f)",
-            i,
-            b.source,
-            b.id,
-            b.sprite,
-            b.kind,
-            b.label,
-            b.x,
-            b.y,
-            b.z
-        ))
-    end
-    vise.log("============================================================")
-    Hud.show_help_hint(T("hint_debug_title"), T("hint_debug_body"), 3.5)
+    Hud.ui_mod.dump_debug_diagnostics({
+        CFG = CFG,
+        L10n = L10n,
+        Data = Data,
+        State = State,
+        Controls = Controls,
+        Hud = Hud,
+        Entity = Entity,
+        Uniform = Uniform,
+        Cargo = Cargo,
+        Prog = Prog,
+        Blips = Blips,
+        WorldNav = WorldNav,
+        ViseHelpers = ViseHelpers,
+        T = T,
+        job = job,
+    })
 end
 
 do
@@ -5734,6 +5626,7 @@ vise.on_tick(function(dt: number)
     WorldNav.tick()
     GameUI.update()
     Customer.cast:tick(dt)
+    Controls.update_last_input_device()
     if not L10n.language_synced and vise.native.available() then
         L10n.detect_game_language()
     end
@@ -5742,6 +5635,36 @@ vise.on_tick(function(dt: number)
     end
     Cargo.request_box_carriable_config()
     Customer.harvest_nearby_human_ped_model(dt)
+
+    -- Menú nativo de estadísticas (`F7` vía `GameUI.menu`) + cierre seguro sin disparar cancelación/fin de turno
+    local block_cancel_this_tick = false
+    if CFG.ENABLE_STATS_PANEL and Controls.key_just_pressed(CFG.STATS_PANEL_KEY_PC) then
+        Hud.toggle_native_stats_menu()
+        block_cancel_this_tick = true
+    end
+    if Hud.stats_panel_open or GameUI.is_menu_open() then
+        block_cancel_this_tick = true
+        Controls.cancel_hold_elapsed = 0.0
+        local kb_close = Controls.key_just_pressed(CFG.VK_BACK) or Controls.key_just_pressed(CFG.VK_ESC)
+        local pad_close = Controls.pad_cancel_just_pressed()
+        if kb_close or pad_close then
+            GameUI.close_menu()
+            Hud.stats_panel_open = false
+            if pad_close then
+                Hud.stats_close_guard_pad = true
+            end
+        end
+    else
+        -- Mantener actualizado el flanco de `pad_cancel` y esperar a que se suelte ○/B tras cerrar el panel
+        Controls.pad_cancel_just_pressed()
+        if Hud.stats_close_guard_pad then
+            block_cancel_this_tick = true
+            Controls.cancel_hold_elapsed = 0.0
+            if not Controls.is_pad_cancel_down() then
+                Hud.stats_close_guard_pad = false
+            end
+        end
+    end
 
     -- Escaneo dinámico inicial una sola vez cuando el mundo está listo
     if not Blips.dynamic_blip_scan_done and Blips.is_world_ready_for_blips() then
@@ -5872,6 +5795,7 @@ vise.on_tick(function(dt: number)
                         State.shift_deliveries = 0
                         State.shift_earnings = 0
                         State.pending_pickup_point = near_pt
+                        State.shift_fresh_from_idle = true
                         Uniform.begin_shift_work_uniform()
                         job:start("PICKUP_PACKAGE")
                     end
@@ -5906,34 +5830,41 @@ vise.on_tick(function(dt: number)
         --   Teclado        : pulsar Backspace o PgDn
         -- En `go_to_next_pickup` termina el turno limpiamente sin perder la racha;
         -- durante un pedido activo lo cancela y reinicia la racha a 0.
-        local trigger_end_or_cancel = false
-        local cancel_source = ""
-        if Controls.is_pad_cancel_down() then
-            Controls.cancel_hold_elapsed += dt
-            if Controls.cancel_hold_elapsed >= CFG.CANCEL_HOLD_SECONDS then
-                Controls.cancel_hold_elapsed = 0.0
-                trigger_end_or_cancel = true
-                cancel_source = "mando (○/B)"
-            end
-        else
+        -- Bloqueado si el panel de estadísticas (F7) está abierto o se acaba de cerrar este frame.
+        if block_cancel_this_tick then
             Controls.cancel_hold_elapsed = 0.0
-        end
-
-        if not trigger_end_or_cancel and (Controls.key_just_pressed(CFG.VK_BACK) or Controls.key_just_pressed(CFG.VK_PGDN)) then
-            trigger_end_or_cancel = true
-            cancel_source = "teclado"
-        end
-
-        if trigger_end_or_cancel and job:is_running() then
-            if job:current_state() == "go_to_next_pickup" then
-                job:complete({ ended_cleanly = true, source = cancel_source })
+        else
+            local trigger_end_or_cancel = false
+            local cancel_source = ""
+            if Controls.is_pad_cancel_down() then
+                Controls.cancel_hold_elapsed += dt
+                if Controls.cancel_hold_elapsed >= CFG.CANCEL_HOLD_SECONDS then
+                    Controls.cancel_hold_elapsed = 0.0
+                    trigger_end_or_cancel = true
+                    cancel_source = "mando (○/B)"
+                end
             else
-                job:abort("cancelado desde " .. cancel_source)
+                Controls.cancel_hold_elapsed = 0.0
+            end
+
+            if not trigger_end_or_cancel and (Controls.key_just_pressed(CFG.VK_BACK) or Controls.key_just_pressed(CFG.VK_PGDN)) then
+                trigger_end_or_cancel = true
+                cancel_source = "teclado"
+            end
+
+            if trigger_end_or_cancel and job:is_running() then
+                if job:current_state() == "go_to_next_pickup" then
+                    job:complete({ ended_cleanly = true, source = cancel_source })
+                else
+                    job:abort("cancelado desde " .. cancel_source)
+                end
             end
         end
     end
 
     job:tick(dt)
     Uniform.tick_work_uniform(dt)
-    Hud.refresh_timer_hud_visibility()
+    Job.tick_environment(dt)
+    Job.tick_work_vehicle(dt)
+    Hud.tick_hud_state(dt)
 end)
