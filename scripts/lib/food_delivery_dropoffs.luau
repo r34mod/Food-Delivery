@@ -2,8 +2,9 @@
 -- ============================================================================
 -- Catálogo de edificios y viviendas reales para entregas a domicilio
 -- Extraído de worldblips.rpf/discovery.zmt (GTA VI 1.0.2.1) + viviendas base.
--- Total: 245 destinos urbanos reales (casas, apartamentos, moteles,
--- hoteles, bares, clubes, oficinas, boutiques, talleres y locales VIP).
+-- Total: 224 destinos urbanos civiles seguros (casas, apartamentos, hoteles,
+-- bares, oficinas, boutiques, talleres y locales VIP; purgados 21 recintos
+-- hostiles de bandas/MC y laboratorios de droga).
 -- ============================================================================
 
 export type DropoffLocation = {
@@ -28,30 +29,9 @@ local Dropoffs: { DropoffLocation } = {
     { id = "manual_vip_beach_party", name = "Fiesta VIP Vice Beach", name_en = "VIP Vice Beach Party", zone = "Vice Beach Sur", x = 1126.40, y = -82.50, z = 3.50, vip_only = true },
     { id = "manual_vip_keys_mansion", name = "Mansión VIP Vice Keys", name_en = "VIP Vice Keys Mansion", zone = "Vice Keys", x = -2285.10, y = -5690.40, z = 3.20, vip_only = true },
     { id = "bil_house", name = "Villa Residencial", name_en = "Residential Villa", zone = "Vice Beach Norte", x = -2351.28, y = -5523.38, z = 5.99, vip_only = true },
-    { id = "compoundfinalchapterclubhouse", name = "Club Social", name_en = "Social Clubhouse", zone = "Leonida Centro", x = -3023.21, y = 3966.30, z = 25.40, vip_only = false },
-    { id = "compoundguardiabrothersboatyard", name = "Muelle y Astillero Guardia", name_en = "Guardia Boatyard & Marina", zone = "Puerto Vice", x = -1422.40, y = 182.50, z = 3.70, vip_only = true },
-    { id = "compoundguardiabrothersdistributioncenter", name = "Centro Logístico Guardia", name_en = "Guardia Distribution Center", zone = "Distrito Industrial", x = -1541.46, y = 579.44, z = 4.05, vip_only = false },
-    { id = "compoundkingfishersseedymotel", name = "Motel Kingfishers", name_en = "Kingfishers Motel", zone = "Grassrivers", x = -3016.67, y = -4114.43, z = 3.00, vip_only = false },
-    { id = "compoundkoltabandonedhotel", name = "Hotel Kolt", name_en = "Kolt Hotel", zone = "Vice Beach Norte", x = -6864.40, y = 3957.67, z = 7.10, vip_only = false },
-    { id = "compoundkoltbowlingalley", name = "Bolera Kolt", name_en = "Kolt Bowling Alley", zone = "Vice Norte", x = -6388.35, y = 3216.22, z = 5.60, vip_only = false },
-    { id = "compoundlapolillanegrasafehouse", name = "Casa La Polilla", name_en = "La Polilla Residence", zone = "Suburbios Sur", x = -4576.41, y = -2931.78, z = 8.00, vip_only = false },
-    { id = "compoundpttyhouselockup", name = "Vivienda Residencial", name_en = "Neighborhood House", zone = "Suburbios Norte", x = -1719.91, y = -2156.68, z = 7.54, vip_only = false },
-    { id = "compoundsan4sanrecordingstudio", name = "Estudio de Grabación San4San", name_en = "San4San Recording Studio", zone = "Vice Beach Sur", x = -397.55, y = 1923.43, z = 2.52, vip_only = true },
-    { id = "compoundsan4santowerblock", name = "Torre Residencial San4San", name_en = "San4San Tower Apartments", zone = "Downtown Norte", x = -1339.70, y = 702.40, z = 4.00, vip_only = true },
     { id = "ft_gta_plus_garage", name = "Garaje Privado VIP", name_en = "VIP Private Garage", zone = "Downtown Norte", x = -670.75, y = 1385.52, z = 3.50, vip_only = true },
     { id = "ft_se_garage", name = "Garaje Residencial Sureste", name_en = "Southeast Residence Garage", zone = "Vice Keys", x = -3988.80, y = -3005.90, z = 5.00, vip_only = false },
     { id = "mny_hotel", name = "Hotel Vice", name_en = "Vice Hotel", zone = "Vice Beach Sur", x = -472.56, y = 1238.36, z = 8.14, vip_only = true },
-    { id = "syntheticslabbalserotrailer", name = "Residencial Balsero", name_en = "Balsero Residences", zone = "Port Gellhorn", x = -2648.23, y = 612.97, z = 4.08, vip_only = false },
-    { id = "syntheticslabcrosstowncondo", name = "Apartamentos Crosstown", name_en = "Crosstown Condos", zone = "Vice Norte", x = -626.83, y = 1125.10, z = 6.32, vip_only = false },
-    { id = "syntheticslabeastlaperletrailer", name = "Residencial La Perle Este", name_en = "East La Perle Residences", zone = "Leonida Centro", x = -674.48, y = 1579.27, z = 3.87, vip_only = false },
-    { id = "syntheticslabeastrockridgecondo", name = "Apartamentos Rockridge Este", name_en = "East Rockridge Condos", zone = "Suburbios Norte", x = -1046.37, y = 793.69, z = 6.00, vip_only = false },
-    { id = "syntheticslablittlecubacondo", name = "Apartamentos Little Cuba", name_en = "Little Cuba Condos", zone = "Downtown Sur", x = -1034.00, y = 127.00, z = 3.83, vip_only = false },
-    { id = "syntheticslabnorthcrosstowncondo", name = "Apartamentos Crosstown Norte", name_en = "North Crosstown Condos", zone = "Vice Norte", x = -774.64, y = 1178.95, z = 2.61, vip_only = false },
-    { id = "syntheticslabrockridgecondo", name = "Apartamentos Rockridge", name_en = "Rockridge Condos", zone = "Suburbios Norte", x = -1403.50, y = 811.50, z = 7.15, vip_only = false },
-    { id = "syntheticslabsaltoncondo", name = "Apartamentos Salton", name_en = "Salton Condos", zone = "Vice Beach Sur", x = -1448.89, y = -1290.98, z = 8.55, vip_only = false },
-    { id = "syntheticslabtequestacondo", name = "Apartamentos Tequesta", name_en = "Tequesta Condos", zone = "Downtown Norte", x = -1132.87, y = -974.99, z = 3.60, vip_only = true },
-    { id = "syntheticslabvicedaletrailer", name = "Residencial Vicedale", name_en = "Vicedale Residences", zone = "Suburbios Sur", x = -1536.66, y = -684.84, z = 3.85, vip_only = false },
-    { id = "syntheticslabwestlaperletrailer", name = "Residencial La Perle Oeste", name_en = "West La Perle Residences", zone = "Leonida Centro", x = -1171.27, y = 1330.47, z = 5.96, vip_only = false },
     { id = "bar_bk_02_sg96382", name = "Bar / Club — Leonida", name_en = "Bar & Club — Leonida", zone = "Leonida", x = -184.62, y = -1215.38, z = 17.65, vip_only = false },
     { id = "bar_bk_02_sg96383", name = "Bar / Club — Leonida #2", name_en = "Bar & Club — Leonida #2", zone = "Leonida", x = -385.79, y = -1255.87, z = 6.60, vip_only = false },
     { id = "bank_dn_20_sg10608", name = "Oficina Bancaria — Downtown Norte", name_en = "Bank Office — Downtown Norte", zone = "Downtown Norte", x = -722.53, y = -174.49, z = 3.24, vip_only = false },
