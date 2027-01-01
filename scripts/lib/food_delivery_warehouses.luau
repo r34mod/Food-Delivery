@@ -18,6 +18,7 @@
 local WorldNav = require("world_nav")
 local GameUI = require("game_ui")
 local ViseHelpers = require("vise_helpers")
+local WarehouseInteriors = require("food_delivery_warehouse_interiors")
 
 local Warehouses = {}
 
@@ -390,34 +391,6 @@ Warehouses.CATALOG = {
         accent = { 0.96, 0.82, 0.38 },
     },
 } :: { WarehouseSpec }
-
--- 3 interiores físicos reales de garajes/naves industriales existentes en GTA VI 1.0.2.1 (colisión sólida verificada):
---   Tier 1: Canal Yard Garage  | Tier 2: Foundry Garage  | Tier 3: Tandem Garage (doble bahía)
-local WAREHOUSE_INTERIORS: { [number]: {
-    name: string,
-    spawn_x: number, spawn_y: number, spawn_z: number, spawn_hdg: number,
-    exit_x: number, exit_y: number, exit_z: number,
-    desk_x: number, desk_y: number, desk_z: number,
-} } = {
-    [1] = {
-        name = "Canal Yard Depot Interior",
-        spawn_x = -1366.79, spawn_y = -378.48, spawn_z = 4.05, spawn_hdg = 2.40,
-        exit_x = -1364.80, exit_y = -376.60, exit_z = 4.05,
-        desk_x = -1369.25, desk_y = -379.58, desk_z = 4.05,
-    },
-    [2] = {
-        name = "Foundry Logistics Interior",
-        spawn_x = -347.11, spawn_y = 1709.13, spawn_z = 3.84, spawn_hdg = 1.05,
-        exit_x = -344.20, exit_y = 1708.10, exit_z = 3.84,
-        desk_x = -348.79, desk_y = 1708.18, desk_z = 3.84,
-    },
-    [3] = {
-        name = "Tandem Flagship Hub Interior",
-        spawn_x = 1661.24, spawn_y = 447.45, spawn_z = 3.02, spawn_hdg = 1.35,
-        exit_x = 1657.20, exit_y = 446.10, exit_z = 3.02,
-        desk_x = 1659.90, desk_y = 446.06, desk_z = 3.02,
-    },
-}
 
 -- 9 vehículos reales de reparto verificados en GTA VI 1.0.2.1 (6 furgonetas + 3 camiones)
 Warehouses.VEHICLE_CATALOG = {
@@ -926,20 +899,8 @@ function Warehouses.new(deps: {
         font_hdr = nil :: number?,
         font_body = nil :: number?,
 
-        -- Estado de interior de almacén en propiedad (entrada/salida con fundido seguro)
-        inside_wh_id = nil :: string?,
-        inside_tier = 1,
-        wh_prompt_owned = false,
-        fade_alpha = 0.0,
-        fade_tx = nil :: {
-            phase: "fade_out" | "stream" | "fade_in",
-            timer: number,
-            tx: number, ty: number, tz: number, hdg: number,
-            entering_wh_id: string?,
-            entering_tier: number?,
-            ped_frozen: boolean,
-            focus_set: boolean,
-        }?,
+        -- Subsistema modular de interiores de almacenes (`food_delivery_warehouse_interiors.luau`)
+        interiors = nil :: any,
 
         -- Pure-Lua snapshot read by `vise.ui.on_hud` (ZERO native calls on HUD thread)
         render_snap = {
@@ -1177,7 +1138,7 @@ function Warehouses.new(deps: {
     -- Persistencia en `vise.storage` (almacenes + flota de furgonetas/camiones)
     -- ------------------------------------------------------------------------
     function self.load_storage()
-        self.owned = {}
+        table.clear(self.owned)
         self.owned_vehicles = { veh_rumpo = true }
         self.active_vehicle_id = "veh_rumpo"
         local st: any = if type(vise) == "table" then (vise :: any).storage else nil
@@ -1600,7 +1561,7 @@ function Warehouses.new(deps: {
     end
 
     -- Inicia una ruta logística completa de 5 envíos (1/5 -> 5/5) usando el vehículo activo de flota
-    function self.start_logistics_route(wh: WarehouseSpec)
+    local function launch_logistics_route_outside(wh: WarehouseSpec)
         local j = get_job()
         if j == nil then
             return
@@ -1629,17 +1590,6 @@ function Warehouses.new(deps: {
             return
         end
 
-        -- Si el jugador arranca ruta logística estando dentro del almacén, salir primero a la fachada exterior
-        if self.inside_wh_id ~= nil then
-            local ped = Entity.get_player_ped()
-            self.inside_wh_id = nil
-            if ped ~= nil and vise.native.available() then
-                pcall(vise.native.call, "STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", wh.x, wh.y, wh.z)
-                local gz = WorldNav.resolve_ground_z(wh.x, wh.y, wh.z + 2.0, wh.z)
-                pcall(vise.native.call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, wh.x, wh.y, gz + 0.1, false, false, false, 0.0)
-            end
-        end
-
         local van_model = self.get_active_vehicle_model() or State.world_mod.choose_logistics_van_model(Data)
         play_ui_chime()
         State.pending_app_offer = nil
@@ -1662,6 +1612,27 @@ function Warehouses.new(deps: {
         else
             j:transition("logistics_board_van")
         end
+    end
+
+    function self.start_logistics_route(wh: WarehouseSpec)
+        local j = get_job()
+        if j == nil then
+            return
+        end
+        local st = if j:is_running() then tostring(j:current_state() or "running") else "IDLE"
+        if st ~= "IDLE" and st ~= "go_to_next_pickup" then
+            Hud.show_help_hint(T("wh_title"), T("wh_toast_finish_current"), 3.5)
+            return
+        end
+
+        if self.interiors ~= nil and self.interiors.is_inside() then
+            self.interiors.exit_for_logistics(wh, function()
+                launch_logistics_route_outside(wh)
+            end)
+            return
+        end
+
+        launch_logistics_route_outside(wh)
     end
 
     -- Hooks del estado `logistics_board_van` (delegados desde `food_delivery.luau`)
@@ -2317,6 +2288,12 @@ function Warehouses.new(deps: {
         if self.hud_open then
             return
         end
+        if self.interiors ~= nil and self.interiors.is_transitioning() then
+            return
+        end
+        if self.interiors ~= nil then
+            self.interiors.hide_prompt()
+        end
         if Hud.app ~= nil and Hud.stats_panel_open then
             Hud.app.close()
         end
@@ -2684,229 +2661,6 @@ function Warehouses.new(deps: {
         draw_outline(ui, x, y, w, h, 1.0, 1.0, 1.0, 0.14, 1, 1.0)
     end
 
-    local function wh_prompt_label(kind: string): string
-        local lang = L10n.active_lang
-        if kind == "enter" then
-            if lang == "es" then return "ENTRAR AL ALMACÉN"
-            elseif lang == "fr" then return "ENTRER DANS L'ENTREPÔT"
-            elseif lang == "pt" then return "ENTRAR NO ARMAZÉM"
-            elseif lang == "de" then return "LAGER BETRETEN"
-            else return "ENTER WAREHOUSE" end
-        elseif kind == "exit" then
-            if lang == "es" then return "SALIR DEL ALMACÉN"
-            elseif lang == "fr" then return "SORTIR DE L'ENTREPÔT"
-            elseif lang == "pt" then return "SAIR DO ARMAZÉM"
-            elseif lang == "de" then return "LAGER VERLASSEN"
-            else return "EXIT WAREHOUSE" end
-        else
-            if lang == "es" then return "TERMINAL LOGÍSTICO (F9)"
-            elseif lang == "fr" then return "TERMINAL LOGISTIQUE (F9)"
-            elseif lang == "pt" then return "TERMINAL LOGÍSTICO (F9)"
-            elseif lang == "de" then return "LOGISTIK-TERMINAL (F9)"
-            else return "LOGISTICS TERMINAL (F9)" end
-        end
-    end
-
-    local function begin_warehouse_teleport(tx: number, ty: number, tz: number, hdg: number, entering_wh_id: string?, entering_tier: number?)
-        if self.fade_tx ~= nil or not vise.native.available() then
-            return
-        end
-        if self.wh_prompt_owned then
-            Hud.hide_context_prompt()
-            self.wh_prompt_owned = false
-        end
-        play_ui_chime()
-        local ped = Entity.get_player_ped()
-        local frozen = false
-        if ped ~= nil then
-            pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, true)
-            frozen = true
-        end
-        self.fade_tx = {
-            phase = "fade_out",
-            timer = 0.0,
-            tx = tx,
-            ty = ty,
-            tz = tz,
-            hdg = hdg,
-            entering_wh_id = entering_wh_id,
-            entering_tier = entering_tier,
-            ped_frozen = frozen,
-            focus_set = false,
-        }
-    end
-
-    local function abort_warehouse_teleport_safe()
-        local tx = self.fade_tx
-        self.fade_tx = nil
-        self.fade_alpha = 0.0
-        if tx ~= nil and vise.native.available() then
-            if tx.focus_set then
-                pcall(vise.native.call, "STREAMING::CLEAR_FOCUS", "->")
-            end
-            if tx.ped_frozen then
-                local ped = Entity.get_player_ped()
-                if ped ~= nil then
-                    pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, false)
-                end
-            end
-        end
-    end
-
-    local function tick_warehouse_interior(dt: number)
-        -- 1) Procesar transición con fundido suave + precarga de colisiones/interior
-        local tx = self.fade_tx
-        if tx ~= nil then
-            disable_gameplay_controls()
-            tx.timer += dt
-            if tx.phase == "fade_out" then
-                self.fade_alpha = math.clamp(tx.timer / 0.28, 0.0, 1.0)
-                if tx.timer >= 0.28 then
-                    tx.phase = "stream"
-                    tx.timer = 0.0
-                    self.fade_alpha = 1.0
-                    if vise.native.available() then
-                        pcall(vise.native.call, "STREAMING::SET_FOCUS_POS_AND_VEL", "v3,v3->", tx.tx, tx.ty, tx.tz, 0.0, 0.0, 0.0)
-                        pcall(vise.native.call, "STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", tx.tx, tx.ty, tx.tz)
-                        tx.focus_set = true
-                        if vise.native.resolve("INTERIOR::GET_INTERIOR_AT_COORDS") ~= nil
-                            and vise.native.resolve("INTERIOR::PIN_INTERIOR_IN_MEMORY") ~= nil
-                        then
-                            local ok_i, iid = pcall(vise.native.call, "INTERIOR::GET_INTERIOR_AT_COORDS", "v3->i32", tx.tx, tx.ty, tx.tz)
-                            if ok_i and type(iid) == "number" and iid ~= 0 then
-                                pcall(vise.native.call, "INTERIOR::PIN_INTERIOR_IN_MEMORY", "i32->", iid)
-                            end
-                        end
-                    end
-                end
-            elseif tx.phase == "stream" then
-                self.fade_alpha = 1.0
-                if tx.timer >= 0.42 then
-                    local ped = Entity.get_player_ped()
-                    if ped ~= nil and vise.native.available() then
-                        local gz = WorldNav.resolve_ground_z(tx.tx, tx.ty, tx.tz + 1.5, tx.tz)
-                        local safe_z = if math.abs(gz - tx.tz) <= 2.5 then gz else tx.tz
-                        pcall(vise.native.call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, tx.tx, tx.ty, safe_z + 0.08, false, false, false, 0.0)
-                        pcall(vise.native.call, "ENTITY::SET_ENTITY_HEADING", "h,f32->", ped, tx.hdg)
-                    end
-                    self.inside_wh_id = tx.entering_wh_id
-                    if tx.entering_tier ~= nil then
-                        self.inside_tier = tx.entering_tier
-                    end
-                    if tx.focus_set and vise.native.available() then
-                        pcall(vise.native.call, "STREAMING::CLEAR_FOCUS", "->")
-                        tx.focus_set = false
-                    end
-                    if tx.ped_frozen and vise.native.available() then
-                        if ped ~= nil then
-                            pcall(vise.native.call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, false)
-                        end
-                        tx.ped_frozen = false
-                    end
-                    tx.phase = "fade_in"
-                    tx.timer = 0.0
-                    vise.log(string.format(
-                        "[food_delivery] Almacén interior transición completada: inside_wh=%s tier=%d en (%.2f, %.2f, %.2f)",
-                        tostring(self.inside_wh_id),
-                        self.inside_tier,
-                        tx.tx, tx.ty, tx.tz
-                    ))
-                end
-            else -- "fade_in"
-                self.fade_alpha = math.clamp(1.0 - (tx.timer / 0.32), 0.0, 1.0)
-                if tx.timer >= 0.32 then
-                    self.fade_alpha = 0.0
-                    self.fade_tx = nil
-                end
-            end
-            return
-        end
-
-        -- 2) Prompts de entrada (exterior de almacén en propiedad) / salida + oficina (interior)
-        local j = get_job()
-        local job_st = if j ~= nil and j:is_running() then tostring(j:current_state() or "running") else "IDLE"
-        local can_prompt = (not self.hud_open)
-            and (not Hud.stats_panel_open)
-            and (job_st == "IDLE" or job_st == "go_to_next_pickup")
-        local ped = Entity.get_player_ped()
-        local ok_p, px, py, pz = WorldNav.player_coords()
-
-        if not can_prompt or ped == nil or not ok_p or Entity.is_player_in_any_vehicle(ped) then
-            if self.wh_prompt_owned then
-                Hud.hide_context_prompt()
-                self.wh_prompt_owned = false
-            end
-            return
-        end
-
-        -- Dentro de un almacén en propiedad: salida en puerta + terminal logístico F9 en oficina
-        if self.inside_wh_id ~= nil then
-            local interior = WAREHOUSE_INTERIORS[self.inside_tier] or WAREHOUSE_INTERIORS[1]
-            local dist_center = WorldNav.dist2d(px, py, interior.spawn_x, interior.spawn_y)
-            if dist_center > 45.0 then
-                -- El jugador salió por otro medio (p. ej. teletransporte externo)
-                self.inside_wh_id = nil
-                if self.wh_prompt_owned then
-                    Hud.hide_context_prompt()
-                    self.wh_prompt_owned = false
-                end
-                return
-            end
-
-            local d_exit = WorldNav.dist2d(px, py, interior.exit_x, interior.exit_y)
-            local d_desk = WorldNav.dist2d(px, py, interior.desk_x, interior.desk_y)
-            if d_exit <= 2.6 and d_exit <= d_desk then
-                self.wh_prompt_owned = true
-                if Hud.update_context_prompt(wh_prompt_label("exit"), interior.exit_x, interior.exit_y, interior.exit_z) then
-                    local ret_wh = find_wh_by_id(self.inside_wh_id) or Warehouses.CATALOG[1]
-                    begin_warehouse_teleport(ret_wh.x, ret_wh.y, ret_wh.z, 0.0, nil, nil)
-                end
-                return
-            elseif d_desk <= 2.8 then
-                self.wh_prompt_owned = true
-                if Hud.update_context_prompt(wh_prompt_label("desk"), interior.desk_x, interior.desk_y, interior.desk_z) then
-                    Hud.hide_context_prompt()
-                    self.wh_prompt_owned = false
-                    self.section = 1
-                    self.subtab[1] = 1
-                    self.open()
-                end
-                return
-            end
-
-            if self.wh_prompt_owned then
-                Hud.hide_context_prompt()
-                self.wh_prompt_owned = false
-            end
-            return
-        end
-
-        -- Exterior: comprobar proximidad a la puerta de cualquier almacén EN PROPIEDAD (<= 3.5 m)
-        local near_wh: WarehouseSpec? = nil
-        local best_d = 3.501
-        for _, wh in ipairs(safe_list(Warehouses.CATALOG)) do
-            if self.owned[wh.id] == true then
-                local d2 = WorldNav.dist2d(px, py, wh.x, wh.y)
-                if d2 < best_d and math.abs(pz - wh.z) <= 3.5 then
-                    best_d = d2
-                    near_wh = wh
-                end
-            end
-        end
-
-        if near_wh ~= nil then
-            self.wh_prompt_owned = true
-            if Hud.update_context_prompt(wh_prompt_label("enter"), near_wh.x, near_wh.y, near_wh.z) then
-                local tier = math.clamp(near_wh.tier or 1, 1, 3)
-                local interior = WAREHOUSE_INTERIORS[tier] or WAREHOUSE_INTERIORS[1]
-                begin_warehouse_teleport(interior.spawn_x, interior.spawn_y, interior.spawn_z, interior.spawn_hdg, near_wh.id, tier)
-            end
-        elseif self.wh_prompt_owned then
-            Hud.hide_context_prompt()
-            self.wh_prompt_owned = false
-        end
-    end
-
     local function render_hud()
         if self.unloaded then
             return
@@ -2916,16 +2670,9 @@ function Warehouses.new(deps: {
             return
         end
 
-        -- Cortina de fundido suave al entrar/salir de un interior de almacén (cero riesgo de pantalla negra al descargar)
-        if self.fade_alpha > 0.01 then
-            local fvw, fvh = 1920, 1080
-            if type(ui.viewport_size) == "function" then
-                local ok_vp, rw, rh = pcall(ui.viewport_size)
-                if ok_vp and finite(rw) and finite(rh) and rw >= 320 and rh >= 240 then
-                    fvw, fvh = rw, rh
-                end
-            end
-            ui.draw_rect(0, 0, fvw, fvh, 0.0, 0.0, 0.0, math.clamp(self.fade_alpha, 0.0, 1.0), 0)
+        -- Cortina de fundido suave delegada a `food_delivery_warehouse_interiors.luau`
+        if self.interiors ~= nil then
+            self.interiors.render_fade(ui)
         end
 
         if not self.hud_open then
@@ -3300,23 +3047,45 @@ function Warehouses.new(deps: {
                 self.close_block_timer -= dt
                 disable_gameplay_controls()
             end
-            tick_warehouse_interior(dt)
+            if self.interiors ~= nil then
+                self.interiors.tick(dt)
+            end
         end
     end
 
     function self.unload()
         self.unloaded = true
         self.hud_open = false
-        if self.wh_prompt_owned then
-            Hud.hide_context_prompt()
-            self.wh_prompt_owned = false
+        if self.interiors ~= nil then
+            self.interiors.unload()
         end
-        abort_warehouse_teleport_safe()
         teardown_preview(false)
         self.clear_all_blips()
     end
 
     self.load_storage()
+    self.interiors = WarehouseInteriors.new({
+        catalog = Warehouses.CATALOG,
+        owned = self.owned,
+        find_wh_by_id = find_wh_by_id,
+        Hud = Hud,
+        Entity = Entity,
+        L10n = L10n,
+        get_job = get_job,
+        is_dashboard_open = function()
+            return self.hud_open
+        end,
+        on_open_terminal = function()
+            self.section = 1
+            self.subtab[1] = 1
+            self.open()
+        end,
+        on_start_logistics_route = function(wh: any)
+            self.start_logistics_route(wh)
+        end,
+        play_ui_chime = play_ui_chime,
+        disable_gameplay_controls = disable_gameplay_controls,
+    })
     return self
 end
 
